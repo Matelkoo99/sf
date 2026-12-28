@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#153c2a"/>
+  <rect x="24" y="24" width="464" height="464" rx="76" fill="none" stroke="#d4922a" stroke-width="14" stroke-opacity="0.85"/>
+  <!-- Stylized D12 dodecahedron green die -->
+  <g transform="translate(256 244)">
+    <polygon points="0,-138 118,-72 132,58 46,136 -46,136 -132,58 -118,-72" fill="#217b4d" stroke="#0d3520" stroke-width="10" stroke-linejoin="round"/>
+    <polygon points="0,-96 86,-36 54,68 -54,68 -86,-36" fill="#faf3e3" stroke="#144d30" stroke-width="8" stroke-linejoin="round"/>
+    <!-- Rabbit silhouette emblem -->
+    <ellipse cx="-18" cy="-42" rx="11" ry="28" transform="rotate(-10 -18 -42)" fill="#c49461" stroke="#4a3118" stroke-width="5"/>
+    <ellipse cx="18" cy="-43" rx="11" ry="28" transform="rotate(10 18 -43)" fill="#b88753" stroke="#4a3118" stroke-width="5"/>
+    <circle cx="0" cy="4" r="30" fill="#d3ab7e" stroke="#4a3118" stroke-width="6"/>
+    <circle cx="-11" cy="0" r="4.5" fill="#23160b"/>
+    <circle cx="11" cy="0" r="4.5" fill="#23160b"/>
+    <path d="M-6 10 L6 10 L0 18 Z" fill="#c86b6b"/>
+    <ellipse cx="0" cy="42" rx="34" ry="22" fill="#c9a072" stroke="#4a3118" stroke-width="5"/>
+  </g>
+  <text x="256" y="446" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="44" fill="#f7ebd0" letter-spacing="2">SUPERFARMER</text>
+</svg>
