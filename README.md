@@ -33,7 +33,7 @@ Aplikacja uruchomi się na `http://localhost:3000`.
 1. Wrzuć repozytorium na swoje konto GitHub.
 2. Zaloguj się na [render.com](https://render.com) → **New** → **Web Service** (albo **Blueprint**, plik `render.yaml` jest już gotowy!).
 3. Wybierz repozytorium z GitHub i ustaw:
-   - **Build Command**: `npm install && npm run build`
+   - **Build Command**: `npm install --include=dev && npm run build`
    - **Start Command**: `npm start`
    - **Environment**: `NODE_ENV=production`
    - **Health Check Path**: `/api/health`
