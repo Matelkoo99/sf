@@ -6,6 +6,7 @@ import {
   Dices,
   Hammer,
   Handshake,
+  HelpCircle,
   Pause,
   Play,
   RotateCcw,
@@ -41,6 +42,7 @@ import {
 import { CatanBoardSvg, CatanBuildMode } from './CatanBoardSvg';
 import { CatanResourceIcon } from './CatanResourceIcon';
 import { CatanDice3D } from './CatanDice3D';
+import { CatanCostsCard, CatanPieceIcon } from './CatanCostsCard';
 
 interface CatanBoardViewProps {
   room: CatanRoomState;
@@ -110,7 +112,8 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
   onSendReaction,
 }) => {
   const [buildMode, setBuildMode] = useState<CatanBuildMode>('none');
-  const [sideTab, setSideTab] = useState<'trade' | 'log' | 'bank'>('trade');
+  const [sideTab, setSideTab] = useState<'trade' | 'log' | 'bank'>('log');
+  const [costsDrawerOpen, setCostsDrawerOpen] = useState(false);
   const [bankGive, setBankGive] = useState<CatanResource>('wood');
   const [bankReceive, setBankReceive] = useState<CatanResource>('brick');
   const [p2pTo, setP2pTo] = useState<string | 'all'>('all');
@@ -322,6 +325,14 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setCostsDrawerOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#d4922a]/40 bg-[#2a2214] px-2.5 py-1.5 text-xs font-semibold text-[#f5d58b] hover:bg-[#3a2f1b] xl:hidden"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>Koszty</span>
+            </button>
+            <button
+              type="button"
               onClick={onOpenRules}
               className="inline-flex items-center gap-1 rounded-lg border border-[#8fb2d1]/20 bg-[#152d44] px-2.5 py-1.5 text-xs font-semibold text-[#d7e2ec] hover:text-white"
             >
@@ -331,6 +342,25 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Mobile / Tablet Left Slide-over Costs Reference */}
+      {costsDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex xl:hidden">
+          <div className="h-full w-full max-w-[300px] overflow-y-auto bg-[#0e2030] p-3 shadow-2xl">
+            <CatanCostsCard
+              myResources={me?.resources}
+              playerColor={me?.color}
+              onClose={() => setCostsDrawerOpen(false)}
+            />
+          </div>
+          <button
+            type="button"
+            aria-label="Zamknij panel kosztów"
+            onClick={() => setCostsDrawerOpen(false)}
+            className="flex-1 bg-black/50 backdrop-blur-[2px]"
+          />
+        </div>
+      )}
 
       {/* Reaction Toast Strip */}
       {reactions.length > 0 && (
@@ -348,10 +378,127 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
         </div>
       )}
 
-      {/* Main Layout */}
-      <main className="mx-auto grid max-w-[1440px] gap-4 p-3 sm:p-4 lg:grid-cols-12">
+      {/* Prominent Players Table Board (always visible above the island) */}
+      <section className="mx-auto max-w-[1600px] px-3 pt-3 sm:px-4">
+        <div
+          className={`grid gap-2.5 ${
+            room.players.length <= 2
+              ? 'grid-cols-1 sm:grid-cols-2'
+              : room.players.length === 3
+                ? 'grid-cols-1 sm:grid-cols-3'
+                : room.players.length === 4
+                  ? 'grid-cols-2 lg:grid-cols-4'
+                  : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-6'
+          }`}
+        >
+          {room.players.map((p, idx) => {
+            const isTurn = idx === room.currentTurnIndex && room.status === 'playing';
+            const hasLR = room.longestRoadHolderId === p.id;
+            const hasLA = room.largestArmyHolderId === p.id;
+            const isLight = p.color.toLowerCase() === '#f2ede2';
+            const glowColor = isLight ? '#facc15' : p.color;
+            return (
+              <div
+                key={p.id}
+                style={
+                  isTurn
+                    ? {
+                        borderColor: glowColor,
+                        boxShadow: `0 0 0 2px ${glowColor}99, 0 0 22px ${glowColor}66`,
+                      }
+                    : undefined
+                }
+                className={`relative rounded-2xl border-2 px-3.5 py-2.5 transition-all ${
+                  isTurn
+                    ? 'bg-[#1c3d59] -translate-y-0.5'
+                    : 'border-[#8fb2d1]/18 bg-[#12263a]'
+                }`}
+              >
+                {isTurn && (
+                  <span
+                    style={{
+                      backgroundColor: glowColor,
+                      color: isLight ? '#1c1208' : '#ffffff',
+                    }}
+                    className="absolute -top-2.5 right-3 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-wider shadow-lg"
+                  >
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+                    TURA
+                  </span>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-black/35 text-xs font-black shadow"
+                      style={{
+                        backgroundColor: p.color,
+                        color: isLight ? '#1f150d' : '#ffffff',
+                      }}
+                    >
+                      {p.name.slice(0, 2).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-extrabold text-[#fcf7ec]">
+                          {p.name}
+                        </span>
+                        {p.id === youId && (
+                          <span className="rounded bg-[#f0c775]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#f0c775]">
+                            Ty
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#c2d4e6]">
+                        <span>{p.resourceCount} kart</span>
+                        <span>· {p.devCardCount} rozw.</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-display text-xl font-extrabold leading-none tabular-nums text-[#f5d07a]">
+                      {p.id === youId || room.status === 'finished' ? p.totalVP : p.publicVP}
+                    </div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wide text-[#9eb5ca]">
+                      PZ
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tabular-nums text-[#d6e4f2]">
+                  <span className="rounded-md bg-black/25 px-2 py-0.5">
+                    Droga: <strong>{p.longestRoadLength}</strong>
+                  </span>
+                  <span className="rounded-md bg-black/25 px-2 py-0.5">
+                    Rycerze: <strong>{p.knightsPlayed}</strong>
+                  </span>
+                  {hasLR && (
+                    <span className="rounded-md bg-[#1f5e3b] px-2 py-0.5 font-bold text-[#a7f3c8]">
+                      Najdł. droga +2
+                    </span>
+                  )}
+                  {hasLA && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#6b4212] px-2 py-0.5 font-bold text-[#fde08d]">
+                      <Shield className="h-3 w-3" /> Armia +2
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Main 3-Column Layout: Left Costs | Center Island & Hand | Right Dice & Trade/Log/Bank */}
+      <main className="mx-auto grid max-w-[1600px] gap-4 p-3 sm:p-4 lg:grid-cols-12 xl:grid-cols-[248px_minmax(0,1fr)_360px]">
+        {/* Left Reference Column: Building Costs (desktop always visible) */}
+        <aside className="hidden xl:block">
+          <div className="sticky top-4">
+            <CatanCostsCard myResources={me?.resources} playerColor={me?.color} />
+          </div>
+        </aside>
+
         {/* Center Column: Instruction + Hex Island + Hand/Build Dock */}
-        <div className="flex flex-col gap-3 lg:col-span-8">
+        <div className="flex flex-col gap-3 lg:col-span-8 xl:col-span-1">
           {/* Instruction Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#8fb2d1]/20 bg-[#132a40] px-4 py-2.5 text-sm">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -500,32 +647,37 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
           {/* Bottom Player Hand & Build Dock */}
           {me && !isSpectator && (
             <section className="parchment-card rounded-2xl border border-[#8c6642]/50 p-4">
-              <div className="grid gap-4 xl:grid-cols-12">
+              <div className="space-y-4">
                 {/* 5 Resource Cards */}
-                <div className="xl:col-span-6">
+                <div>
                   <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#564332]">
-                    <span>Twoje surowce ({me.resourceCount} kart)</span>
-                    <span className="tabular-nums">
-                      Punkty: <strong className="text-[#193b5c]">{me.totalVP}/{room.settings.targetVP} PZ</strong>
+                    <span className="text-sm font-bold text-[#241911]">
+                      Twoje surowce ({me.resourceCount} kart)
+                    </span>
+                    <span className="text-sm tabular-nums">
+                      Punkty:{' '}
+                      <strong className="text-[#193b5c]">
+                        {me.totalVP}/{room.settings.targetVP} PZ
+                      </strong>
                     </span>
                   </div>
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-5 gap-2.5">
                     {CATAN_RESOURCES.map((r) => {
                       const meta = CATAN_RESOURCE_META[r];
                       const rate = getBestTradeRate(me.harbors, r);
                       return (
                         <div
                           key={r}
-                          className="flex flex-col items-center rounded-xl border border-[#cab695] bg-[#fcf8f0] px-1.5 py-2"
+                          className="flex flex-col items-center rounded-xl border-2 border-[#cab695] bg-[#fcf8f0] px-2 py-2.5"
                         >
-                          <CatanResourceIcon kind={r} size={30} />
-                          <span className="mt-1 text-lg font-extrabold leading-none tabular-nums text-[#241911]">
+                          <CatanResourceIcon kind={r} size={34} />
+                          <span className="mt-1 text-xl font-extrabold leading-none tabular-nums text-[#241911]">
                             {me.resources[r]}
                           </span>
-                          <span className="mt-0.5 text-[10px] font-semibold text-[#5e4b3a]">
+                          <span className="mt-0.5 text-xs font-bold text-[#4a3a2c]">
                             {meta.label}
                           </span>
-                          <span className="text-[10px] font-medium text-[#1e4c6b] tabular-nums">
+                          <span className="text-[11px] font-semibold text-[#1e4c6b] tabular-nums">
                             {rate}:1
                           </span>
                         </div>
@@ -534,98 +686,129 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
                   </div>
                 </div>
 
-                {/* Build Buttons */}
-                <div className="xl:col-span-6">
-                  <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#564332]">
-                    <span className="inline-flex items-center gap-1">
-                      <Hammer className="h-3.5 w-3.5" />
-                      Budowa i karty
+                {/* Build Buttons — visual piece icons + crisp resource icon costs */}
+                <div>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#564332]">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#241911]">
+                      <Hammer className="h-4 w-4" />
+                      Budowa i karty rozwoju
                     </span>
                     <span className="tabular-nums">
-                      Pionki: {me.roadsRemaining} dróg · {me.settlementsRemaining} osad · {me.citiesRemaining} miast
+                      Zostało: {me.roadsRemaining} dróg · {me.settlementsRemaining} osad · {me.citiesRemaining} miast
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <button
-                      type="button"
-                      disabled={
-                        !canAct ||
-                        me.roadsRemaining <= 0 ||
-                        !canAfford(me.resources, CATAN_BUILD_COSTS.road)
-                      }
-                      onClick={() => setBuildMode((m) => (m === 'road' ? 'none' : 'road'))}
-                      className={`rounded-xl border px-2 py-2 text-center text-xs font-bold transition-colors ${
-                        buildMode === 'road'
-                          ? 'border-[#d4922a] bg-[#f7e7c2] text-[#241911]'
-                          : 'border-[#c8b391] bg-[#fcf8f0] text-[#241911] hover:bg-[#f2e8d5]'
-                      } disabled:cursor-not-allowed disabled:opacity-45`}
-                    >
-                      <div>Droga</div>
-                      <div className="mt-0.5 text-[10px] font-medium text-[#5c4a38]">1 dr · 1 gl</div>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={
-                        !canAct ||
-                        me.settlementsRemaining <= 0 ||
-                        !canAfford(me.resources, CATAN_BUILD_COSTS.settlement)
-                      }
-                      onClick={() =>
-                        setBuildMode((m) => (m === 'settlement' ? 'none' : 'settlement'))
-                      }
-                      className={`rounded-xl border px-2 py-2 text-center text-xs font-bold transition-colors ${
-                        buildMode === 'settlement'
-                          ? 'border-[#d4922a] bg-[#f7e7c2] text-[#241911]'
-                          : 'border-[#c8b391] bg-[#fcf8f0] text-[#241911] hover:bg-[#f2e8d5]'
-                      } disabled:cursor-not-allowed disabled:opacity-45`}
-                    >
-                      <div>Osada</div>
-                      <div className="mt-0.5 text-[10px] font-medium text-[#5c4a38]">dr·gl·we·zb</div>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={
-                        !canAct ||
-                        me.citiesRemaining <= 0 ||
-                        !canAfford(me.resources, CATAN_BUILD_COSTS.city)
-                      }
-                      onClick={() => setBuildMode((m) => (m === 'city' ? 'none' : 'city'))}
-                      className={`rounded-xl border px-2 py-2 text-center text-xs font-bold transition-colors ${
-                        buildMode === 'city'
-                          ? 'border-[#d4922a] bg-[#f7e7c2] text-[#241911]'
-                          : 'border-[#c8b391] bg-[#fcf8f0] text-[#241911] hover:bg-[#f2e8d5]'
-                      } disabled:cursor-not-allowed disabled:opacity-45`}
-                    >
-                      <div>Miasto</div>
-                      <div className="mt-0.5 text-[10px] font-medium text-[#5c4a38]">2 zb · 3 ru</div>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={
-                        !canAct ||
-                        room.devDeckCount <= 0 ||
-                        !canAfford(me.resources, CATAN_BUILD_COSTS.dev_card)
-                      }
-                      onClick={onBuyDevCard}
-                      className="rounded-xl border border-[#c8b391] bg-[#193b5c] px-2 py-2 text-center text-xs font-bold text-[#fcf8ef] transition-colors hover:bg-[#132d47] disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      <div>Karta rozw.</div>
-                      <div className="mt-0.5 text-[10px] font-medium text-[#cedbe8]">we·zb·ru</div>
-                    </button>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {(
+                      [
+                        {
+                          kind: 'road' as const,
+                          label: 'Droga',
+                          sub: '0 PZ',
+                          active: buildMode === 'road',
+                          disabled:
+                            !canAct ||
+                            me.roadsRemaining <= 0 ||
+                            !canAfford(me.resources, CATAN_BUILD_COSTS.road),
+                          onClick: () => setBuildMode((m) => (m === 'road' ? 'none' : 'road')),
+                          dark: false,
+                        },
+                        {
+                          kind: 'settlement' as const,
+                          label: 'Osada',
+                          sub: '+1 PZ',
+                          active: buildMode === 'settlement',
+                          disabled:
+                            !canAct ||
+                            me.settlementsRemaining <= 0 ||
+                            !canAfford(me.resources, CATAN_BUILD_COSTS.settlement),
+                          onClick: () =>
+                            setBuildMode((m) => (m === 'settlement' ? 'none' : 'settlement')),
+                          dark: false,
+                        },
+                        {
+                          kind: 'city' as const,
+                          label: 'Miasto',
+                          sub: '+2 PZ',
+                          active: buildMode === 'city',
+                          disabled:
+                            !canAct ||
+                            me.citiesRemaining <= 0 ||
+                            !canAfford(me.resources, CATAN_BUILD_COSTS.city),
+                          onClick: () => setBuildMode((m) => (m === 'city' ? 'none' : 'city')),
+                          dark: false,
+                        },
+                        {
+                          kind: 'dev_card' as const,
+                          label: 'Karta rozw.',
+                          sub: `Talia: ${room.devDeckCount}`,
+                          active: false,
+                          disabled:
+                            !canAct ||
+                            room.devDeckCount <= 0 ||
+                            !canAfford(me.resources, CATAN_BUILD_COSTS.dev_card),
+                          onClick: onBuyDevCard,
+                          dark: true,
+                        },
+                      ]
+                    ).map((btn) => {
+                      const cost = CATAN_BUILD_COSTS[btn.kind];
+                      const costEntries = CATAN_RESOURCES.filter((r) => cost[r] > 0);
+                      return (
+                        <button
+                          key={btn.kind}
+                          type="button"
+                          disabled={btn.disabled}
+                          onClick={btn.onClick}
+                          className={`flex flex-col items-center rounded-xl border-2 px-2 py-2.5 text-center transition-all ${
+                            btn.dark
+                              ? 'border-[#193b5c] bg-[#193b5c] text-[#fcf8ef] hover:bg-[#132d47]'
+                              : btn.active
+                                ? 'border-[#d4922a] bg-[#fcebc2] text-[#241911] shadow-md ring-2 ring-[#d4922a]/40'
+                                : 'border-[#c8b391] bg-[#fcf8f0] text-[#241911] hover:border-[#b08850] hover:bg-[#f5ebd6]'
+                          } disabled:cursor-not-allowed disabled:opacity-45`}
+                        >
+                          <CatanPieceIcon kind={btn.kind} color={me.color} size={28} />
+                          <div className="mt-1 text-sm font-extrabold leading-tight">
+                            {btn.label}
+                          </div>
+                          <div
+                            className={`text-[10px] font-semibold ${
+                              btn.dark ? 'text-[#bed4ea]' : 'text-[#6e5842]'
+                            }`}
+                          >
+                            {btn.sub}
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+                            {costEntries.map((r) => (
+                              <span
+                                key={r}
+                                title={CATAN_RESOURCE_META[r].label}
+                                className={`inline-flex items-center gap-0.5 rounded-full px-1 py-0.5 text-[11px] font-extrabold ${
+                                  btn.dark ? 'bg-black/25 text-white' : 'bg-black/8 text-[#241911]'
+                                }`}
+                              >
+                                <CatanResourceIcon kind={r} size={16} />
+                                {cost[r] > 1 && <span>×{cost[r]}</span>}
+                              </span>
+                            ))}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
 
-              {/* Player's Development Cards */}
+              {/* Player's Development Cards — prominent, color-coded tactile cards */}
               {me.devCards.some((c) => !c.played) && (
-                <div className="mt-3.5 border-t border-[#d7c6a9] pt-3">
-                  <div className="mb-2 text-xs font-semibold text-[#564332]">
-                    Twoje karty rozwoju (maks. 1 akcja na turę, nie w turze zakupu)
+                <div className="mt-4 border-t border-[#d7c6a9] pt-3.5">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#564332]">
+                    <span className="text-sm font-extrabold text-[#241911]">
+                      Twoje karty rozwoju ({me.devCards.filter((c) => !c.played).length})
+                    </span>
+                    <span>Maks. 1 karta akcji na turę (nie w turze zakupu)</span>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                     {me.devCards
                       .filter((c) => !c.played)
                       .map((card) => {
@@ -653,18 +836,42 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
                                 setDevModal({ card, mode: 'monopoly' });
                               }
                             }}
-                            className="flex flex-col items-start rounded-xl border border-[#c2ae8b] bg-[#fcf8f0] px-3 py-2 text-left text-xs transition-colors hover:border-[#d4922a] disabled:cursor-default disabled:opacity-75"
+                            style={{ borderColor: meta.color }}
+                            className={`flex flex-col justify-between rounded-xl border-2 bg-[#fcf8f0] p-3 text-left shadow-sm transition-all ${
+                              playable
+                                ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md ring-2 ring-[#2b7a4b]/35'
+                                : 'cursor-default opacity-80'
+                            }`}
                           >
-                            <span className="font-bold" style={{ color: meta.color }}>
-                              {meta.label}
-                            </span>
-                            <span className="text-[10px] text-[#5e4b3a]">
-                              {isVP
-                                ? 'Ukryty +1 PZ'
-                                : card.boughtOnTurn === room.turnNumber
-                                ? 'Dostępna od następnej tury'
-                                : meta.short}
-                            </span>
+                            <div className="flex items-start justify-between gap-2">
+                              <span
+                                className="inline-flex items-center gap-1.5 text-sm font-extrabold"
+                                style={{ color: meta.color }}
+                              >
+                                <CatanPieceIcon kind="dev_card" size={20} />
+                                {meta.label}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${
+                                  isVP
+                                    ? 'bg-[#f7eccb] text-[#7a4f09]'
+                                    : playable
+                                      ? 'bg-[#2b7a4b] text-white'
+                                      : 'bg-[#e3d7c3] text-[#5c4936]'
+                                }`}
+                              >
+                                {isVP
+                                  ? '+1 PZ'
+                                  : playable
+                                    ? 'Zagraj'
+                                    : card.boughtOnTurn === room.turnNumber
+                                      ? 'Za turę'
+                                      : 'Czeka'}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-xs leading-snug text-[#3f3023]">
+                              {meta.short}
+                            </p>
                           </button>
                         );
                       })}
@@ -675,8 +882,8 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
           )}
         </div>
 
-        {/* Right Sidebar: Dice & Actions + Scoreboard + Trade/Log/Bank */}
-        <aside className="flex flex-col gap-3 lg:col-span-4">
+        {/* Right Sidebar: Dice & Actions + Trade/Log/Bank */}
+        <aside className="flex flex-col gap-3 lg:col-span-4 xl:col-span-1">
           {/* Dice & Turn Action Card */}
           <div className="rounded-2xl border border-[#8fb2d1]/20 bg-[#132a40] p-4">
             <div className="flex items-center justify-between gap-2">
@@ -781,58 +988,7 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
             </div>
           )}
 
-          {/* Scoreboard */}
-          <div className="rounded-2xl border border-[#8fb2d1]/20 bg-[#132a40] p-4">
-            <div className="mb-2.5 flex items-center justify-between text-xs font-semibold text-[#d2dfeb]">
-              <span>Gracze</span>
-              <span>Cel: {room.settings.targetVP} PZ</span>
-            </div>
-            <div className="space-y-1.5">
-              {room.players.map((p, idx) => {
-                const isTurn = idx === room.currentTurnIndex && room.status === 'playing';
-                const hasLR = room.longestRoadHolderId === p.id;
-                const hasLA = room.largestArmyHolderId === p.id;
-                return (
-                  <div
-                    key={p.id}
-                    className={`rounded-xl border px-3 py-2 text-xs ${
-                      isTurn
-                        ? 'border-[#d4922a]/70 bg-[#1c3954]'
-                        : 'border-[#8fb2d1]/12 bg-[#0f2233]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="h-3 w-3 shrink-0 rounded-full border border-black/30"
-                          style={{ backgroundColor: p.color }}
-                        />
-                        <span className="truncate font-bold text-[#fcf7ec]">{p.name}</span>
-                        {p.id === youId && <span className="text-[10px] text-[#f0c775]">Ty</span>}
-                      </div>
-                      <span className="font-display text-base font-bold tabular-nums text-[#f0c775]">
-                        {p.id === youId || room.status === 'finished' ? p.totalVP : p.publicVP} PZ
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] tabular-nums text-[#b5c7d8]">
-                      <span>{p.resourceCount} kart</span>
-                      <span>· {p.devCardCount} rozw.</span>
-                      <span>· droga: {p.longestRoadLength}</span>
-                      <span>· rycerze: {p.knightsPlayed}</span>
-                      {hasLR && (
-                        <span className="font-bold text-[#9ee0b8]">· Najdłuższa droga (+2)</span>
-                      )}
-                      {hasLA && (
-                        <span className="inline-flex items-center gap-0.5 font-bold text-[#f7be72]">
-                          · <Shield className="h-3 w-3" /> Armia (+2)
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          {/* Incoming Trade Offers Banner */}
 
           {/* Right Panel Tabs: Trade / Log & Chat / Bank */}
           <div className="flex flex-1 flex-col rounded-2xl border border-[#8fb2d1]/20 bg-[#132a40] p-4">
@@ -1042,32 +1198,41 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
             )}
 
             {sideTab === 'log' && (
-              <div className="mt-3 flex flex-1 flex-col justify-between gap-2">
-                <div className="farm-scroll max-h-[260px] space-y-1.5 overflow-y-auto pr-1 text-xs">
-                  {room.log.map((entry) => (
-                    <div key={entry.id} className="rounded-lg bg-[#0d1f2f] px-2.5 py-1.5 leading-snug">
-                      {entry.type === 'chat' ? (
-                        <>
-                          <strong style={{ color: entry.playerColor ?? '#f0c775' }}>
-                            {entry.playerName}:
-                          </strong>{' '}
-                          <span className="text-[#eef3f7]">{entry.message}</span>
-                        </>
-                      ) : (
-                        <span
-                          className={
-                            entry.type === 'robber'
-                              ? 'text-[#f5b0a2]'
-                              : entry.type === 'win' || entry.type === 'award'
-                              ? 'font-semibold text-[#f3cb7d]'
-                              : 'text-[#c4d3e0]'
-                          }
-                        >
-                          {entry.message}
-                        </span>
-                      )}
-                    </div>
-                  ))}
+              <div className="mt-3 flex flex-1 flex-col justify-between gap-2.5">
+                <div className="farm-scroll max-h-[420px] space-y-2 overflow-y-auto pr-1.5 text-sm">
+                  {room.log.map((entry) => {
+                    const accentClass =
+                      entry.type === 'robber'
+                        ? 'border-l-[#dc6a58] bg-[#2a191b] text-[#ffd4cb]'
+                        : entry.type === 'win' || entry.type === 'award'
+                          ? 'border-l-[#f0c775] bg-[#2e2412] font-semibold text-[#ffe8ad]'
+                          : entry.type === 'build'
+                            ? 'border-l-[#34d399] bg-[#122620] text-[#d5f5e5]'
+                            : entry.type === 'trade'
+                              ? 'border-l-[#60a5fa] bg-[#122238] text-[#dbeafe]'
+                              : entry.type === 'roll'
+                                ? 'border-l-[#f59e0b] bg-[#18293b] text-[#f5efe2]'
+                                : entry.type === 'chat'
+                                  ? 'border-l-[#a78bfa] bg-[#1a2238] text-white'
+                                  : 'border-l-[#64748b] bg-[#0d1f2f] text-[#dbe6f0]';
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`rounded-lg border-l-4 px-3 py-2 leading-relaxed ${accentClass}`}
+                      >
+                        {entry.type === 'chat' ? (
+                          <>
+                            <strong style={{ color: entry.playerColor ?? '#f0c775' }}>
+                              {entry.playerName}:
+                            </strong>{' '}
+                            <span>{entry.message}</span>
+                          </>
+                        ) : (
+                          <span>{entry.message}</span>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
                 <form onSubmit={handleChatSubmit} className="flex gap-1.5">
                   <input
@@ -1075,15 +1240,15 @@ export const CatanBoardView: React.FC<CatanBoardViewProps> = ({
                     maxLength={180}
                     value={chatText}
                     onChange={(e) => setChatText(e.target.value)}
-                    placeholder="Wiadomość..."
-                    className="min-w-0 flex-1 rounded-lg border border-[#8fb2d1]/25 bg-[#0b1a28] px-3 py-1.5 text-xs text-white placeholder-[#7890a6] outline-none focus:border-[#d4922a]"
+                    placeholder="Napisz wiadomość..."
+                    className="min-w-0 flex-1 rounded-lg border border-[#8fb2d1]/25 bg-[#0b1a28] px-3 py-2 text-sm text-white placeholder-[#7890a6] outline-none focus:border-[#d4922a]"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#d4922a] px-2.5 text-[#1d1307] hover:bg-[#e5a238]"
+                    className="rounded-lg bg-[#d4922a] px-3 text-[#1d1307] hover:bg-[#e5a238]"
                     aria-label="Wyślij"
                   >
-                    <Send className="h-3.5 w-3.5" />
+                    <Send className="h-4 w-4" />
                   </button>
                 </form>
               </div>

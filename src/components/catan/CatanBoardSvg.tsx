@@ -154,6 +154,13 @@ export const CatanBoardSvg: React.FC<CatanBoardSvgProps> = ({
           <filter id="islandShadow" x="-10%" y="-10%" width="120%" height="120%">
             <feDropShadow dx="0" dy="5" stdDeviation="6" floodColor="#061421" floodOpacity="0.65" />
           </filter>
+          <filter id="rolledGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="4.5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
         </defs>
 
         <rect x={vb.minX} y={vb.minY} width={vb.width} height={vb.height} fill="url(#oceanGrad)" />
@@ -249,10 +256,43 @@ export const CatanBoardSvg: React.FC<CatanBoardSvgProps> = ({
                 <polygon
                   points={hexPoints(hex.x, hex.y, 55)}
                   fill={TERRAIN_FILL[hex.terrain]}
-                  stroke={isRolled ? '#ffe280' : isRobberTarget ? '#f59e0b' : TERRAIN_STROKE[hex.terrain]}
-                  strokeWidth={isRolled ? 4 : isRobberTarget ? 3.5 : 2}
+                  stroke={isRolled ? '#0b2540' : isRobberTarget ? '#f59e0b' : TERRAIN_STROKE[hex.terrain]}
+                  strokeWidth={isRolled ? 5 : isRobberTarget ? 3.5 : 2}
                 />
                 {renderTerrainArt(hex)}
+
+                {/* High-contrast pulsing highlight for rolled hexes */}
+                {isRolled && (
+                  <g pointerEvents="none">
+                    <polygon
+                      points={hexPoints(hex.x, hex.y, 53)}
+                      fill="#38bdf8"
+                      fillOpacity="0.18"
+                    />
+                    <polygon
+                      points={hexPoints(hex.x, hex.y, 53)}
+                      fill="none"
+                      stroke="#00f0ff"
+                      strokeWidth="6.5"
+                      strokeLinejoin="round"
+                      filter="url(#rolledGlow)"
+                    >
+                      <animate
+                        attributeName="stroke-opacity"
+                        values="1;0.55;1"
+                        dur="1.4s"
+                        repeatCount="indefinite"
+                      />
+                    </polygon>
+                    <polygon
+                      points={hexPoints(hex.x, hex.y, 49.5)}
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="2.4"
+                      strokeLinejoin="round"
+                    />
+                  </g>
+                )}
 
                 {/* Highlight overlay when moving robber */}
                 {isRobberTarget && (
@@ -269,35 +309,51 @@ export const CatanBoardSvg: React.FC<CatanBoardSvgProps> = ({
                 {/* Number Token */}
                 {hex.numberToken !== null && !hasRobber && (
                   <g transform={`translate(${hex.x}, ${hex.y})`} pointerEvents="none">
+                    {isRolled && (
+                      <circle cx="0" cy="0" r="24" fill="none" stroke="#00f0ff" strokeWidth="3.5" filter="url(#rolledGlow)">
+                        <animate
+                          attributeName="r"
+                          values="22;26;22"
+                          dur="1.4s"
+                          repeatCount="indefinite"
+                        />
+                        <animate
+                          attributeName="opacity"
+                          values="0.95;0.35;0.95"
+                          dur="1.4s"
+                          repeatCount="indefinite"
+                        />
+                      </circle>
+                    )}
                     <circle
                       cx="0"
                       cy="0"
-                      r="18"
-                      fill={isRolled ? '#fff5cc' : '#f4e9d0'}
-                      stroke={isRolled ? '#d4922a' : '#7b5f38'}
-                      strokeWidth={isRolled ? 2.8 : 2}
+                      r={isRolled ? 20 : 18}
+                      fill={isRolled ? '#ffffff' : '#f4e9d0'}
+                      stroke={isRolled ? '#0284c7' : '#7b5f38'}
+                      strokeWidth={isRolled ? 3.5 : 2}
                     />
                     <text
                       x="0"
                       y="2"
                       textAnchor="middle"
-                      fill={isRed ? '#b92b1e' : '#261a10'}
-                      fontSize={isRed ? '17' : '15.5'}
-                      fontWeight="800"
+                      fill={isRed ? '#c81e1e' : isRolled ? '#0f172a' : '#261a10'}
+                      fontSize={isRolled ? '18.5' : isRed ? '17' : '15.5'}
+                      fontWeight="900"
                       fontFamily="Fraunces, Georgia, serif"
                       dominantBaseline="middle"
                     >
                       {hex.numberToken}
                     </text>
                     {/* Probability pips */}
-                    <g transform={`translate(${-((pips - 1) * 4) / 2}, 11.5)`}>
+                    <g transform={`translate(${-((pips - 1) * 4) / 2}, ${isRolled ? 12.5 : 11.5})`}>
                       {Array.from({ length: pips }).map((_, i) => (
                         <circle
                           key={i}
                           cx={i * 4}
                           cy="0"
-                          r="1.3"
-                          fill={isRed ? '#b92b1e' : '#3a2b1c'}
+                          r="1.4"
+                          fill={isRed ? '#c81e1e' : '#1e293b'}
                         />
                       ))}
                     </g>
