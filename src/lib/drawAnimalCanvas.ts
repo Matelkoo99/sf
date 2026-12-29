@@ -23,25 +23,26 @@ export function drawDieFaceTexture(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
 
-  // Inner pentagon-safe circular medallion
-  const radius = size * 0.34;
+  // Inner pentagon-safe circular medallion (pentagon inradius in UV space is ~0.396)
+  const radius = size * 0.315;
+  const rimWidth = Math.round(size * 0.024);
   ctx.beginPath();
-  ctx.arc(c, c, radius + 14, 0, Math.PI * 2);
+  ctx.arc(c, c, radius + rimWidth, 0, Math.PI * 2);
   ctx.fillStyle = isPredator ? '#2b130e' : rim;
   ctx.fill();
 
   ctx.beginPath();
   ctx.arc(c, c, radius, 0, Math.PI * 2);
-  ctx.fillStyle = isPredator ? (face === 'fox' ? '#fce5d4' : '#e5e7eb') : '#faf3e4';
+  ctx.fillStyle = isPredator ? (face === 'fox' ? '#f2d3bc' : '#d5d9de') : '#efe2c6';
   ctx.fill();
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = isPredator ? (face === 'fox' ? '#9a2f15' : '#252930') : dieTheme === 'green' ? '#154e30' : '#7b2215';
+  ctx.lineWidth = Math.round(size * 0.015);
+  ctx.strokeStyle = isPredator ? (face === 'fox' ? '#9a2f15' : '#252930') : dieTheme === 'green' ? '#124229' : '#731e12';
   ctx.stroke();
 
-  // Draw creature icon inside (scaled from 0..100 coordinates)
+  // Draw creature icon inside upper portion of medallion (leaving room for bold label pill)
   ctx.save();
-  const s = (radius * 1.48) / 100;
-  ctx.translate(c - 50 * s, c - 54 * s);
+  const s = (radius * 1.32) / 100;
+  ctx.translate(c - 50 * s, c - 60 * s);
   ctx.scale(s, s);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -196,12 +197,52 @@ export function drawDieFaceTexture(
   }
   ctx.restore();
 
-  // Crisp small Polish label at bottom of medallion
-  ctx.font = '700 30px "Plus Jakarta Sans", system-ui, sans-serif';
+  // Large, extra-bold Polish label on a high-contrast rounded banner (stays strictly inside pentagon inradius)
+  const labelText = CREATURE_LABEL[face].toUpperCase();
+  const maxBannerTextW = size * 0.44;
+  let labelFontSize = Math.round(size * 0.082);
+  ctx.font = `800 ${labelFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  while (ctx.measureText(labelText).width > maxBannerTextW && labelFontSize > Math.round(size * 0.055)) {
+    labelFontSize -= 2;
+    ctx.font = `800 ${labelFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  }
+
+  const textWidth = ctx.measureText(labelText).width;
+  const padX = Math.round(size * 0.042);
+  const pillW = Math.max(textWidth + padX * 2, size * 0.30);
+  const pillH = Math.round(labelFontSize * 1.48);
+  const pillX = c - pillW / 2;
+  const pillY = c + radius * 0.62 - pillH / 2;
+  const pillR = pillH / 2;
+
+  ctx.beginPath();
+  ctx.moveTo(pillX + pillR, pillY);
+  ctx.lineTo(pillX + pillW - pillR, pillY);
+  ctx.arcTo(pillX + pillW, pillY, pillX + pillW, pillY + pillR, pillR);
+  ctx.lineTo(pillX + pillW, pillY + pillH - pillR);
+  ctx.arcTo(pillX + pillW, pillY + pillH, pillX + pillW - pillR, pillY + pillH, pillR);
+  ctx.lineTo(pillX + pillR, pillY + pillH);
+  ctx.arcTo(pillX, pillY + pillH, pillX, pillY + pillH - pillR, pillR);
+  ctx.lineTo(pillX, pillY + pillR);
+  ctx.arcTo(pillX, pillY, pillX + pillR, pillY, pillR);
+  ctx.closePath();
+
+  ctx.fillStyle = isPredator
+    ? face === 'fox'
+      ? '#7a1c08'
+      : '#171a1f'
+    : dieTheme === 'green'
+    ? '#0f3d26'
+    : '#6e1b10';
+  ctx.fill();
+  ctx.lineWidth = Math.round(size * 0.011);
+  ctx.strokeStyle = isPredator ? (face === 'fox' ? '#fce5d4' : '#e5e7eb') : '#faf3e4';
+  ctx.stroke();
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = isPredator ? (face === 'fox' ? '#8d220a' : '#1b1e23') : '#382717';
-  ctx.fillText(CREATURE_LABEL[face].toUpperCase(), c, c + radius * 0.72);
+  ctx.fillStyle = '#fffcf5';
+  ctx.fillText(labelText, c, pillY + pillH / 2 + 1);
 
   return canvas;
 }
@@ -220,7 +261,7 @@ export function drawK6FaceTexture(value: 1 | 2 | 4, size = 256): HTMLCanvasEleme
   ctx.lineWidth = 18;
   ctx.strokeRect(16, 16, size - 32, size - 32);
 
-  ctx.fillStyle = '#fdf4de';
+  ctx.fillStyle = '#efe2c6';
   ctx.fillRect(28, 28, size - 56, size - 56);
 
   ctx.font = '700 120px "Fraunces", Georgia, serif';
@@ -229,9 +270,9 @@ export function drawK6FaceTexture(value: 1 | 2 | 4, size = 256): HTMLCanvasEleme
   ctx.fillStyle = value === 4 ? '#9e2e1e' : value === 2 ? '#8f5210' : '#1e5c3a';
   ctx.fillText(String(value), c, c - 6);
 
-  ctx.font = '700 24px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillStyle = '#5a4326';
-  ctx.fillText('PASTWISKO', c, size - 54);
+  ctx.font = '800 28px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = '#3f2c15';
+  ctx.fillText('PASTWISKO', c, size - 52);
 
   return canvas;
 }

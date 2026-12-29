@@ -429,10 +429,19 @@ export const BoardView: React.FC<BoardViewProps> = ({
                           <span className="text-[#9ee0b8]">
                             {Object.entries(lastRoll.gains).length > 0
                               ? `Przyrost: ${Object.entries(lastRoll.gains)
-                                  .map(
-                                    ([k, v]) =>
-                                      `+${v} ${ANIMAL_META[k as keyof HerdInventory].label.toLowerCase()}`,
-                                  )
+                                  .map(([k, v]) => {
+                                    const meta = ANIMAL_META[k as keyof HerdInventory];
+                                    const count = v ?? 0;
+                                    const mod10 = count % 10;
+                                    const mod100 = count % 100;
+                                    const form =
+                                      count === 1
+                                        ? meta.label.toLowerCase()
+                                        : mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)
+                                        ? meta.plural.toLowerCase()
+                                        : meta.genitive;
+                                    return `+${count} ${form}`;
+                                  })
                                   .join(', ')}`
                               : 'Brak nowych par'}
                           </span>

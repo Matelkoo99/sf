@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   CREATURE_LABEL,
   GREEN_DIE_FACES,
@@ -54,13 +53,17 @@ function buildD12GeometryAndBases(radius: number): {
     edge2.subVectors(tempC, tempA);
     const normal = new THREE.Vector3().crossVectors(edge1, edge2).normalize();
 
-    // Compute exact face centroid
-    const center = new THREE.Vector3();
+    // Compute exact pentagon center from the 5 unique corner vertices
+    const uniqueVerts: THREE.Vector3[] = [];
     for (let i = 0; i < 9; i++) {
-      tempA.fromBufferAttribute(posAttr, start + i);
-      center.add(tempA);
+      const p = new THREE.Vector3().fromBufferAttribute(posAttr, start + i);
+      if (!uniqueVerts.some((q) => q.distanceToSquared(p) < 1e-6)) {
+        uniqueVerts.push(p);
+      }
     }
-    center.divideScalar(9);
+    const center = new THREE.Vector3();
+    for (const p of uniqueVerts) center.add(p);
+    center.divideScalar(Math.max(1, uniqueVerts.length));
 
     if (normal.dot(center) < 0) normal.negate();
 
@@ -69,17 +72,15 @@ function buildD12GeometryAndBases(radius: number): {
     const u = new THREE.Vector3().crossVectors(refUp, normal).normalize();
     const v = new THREE.Vector3().crossVectors(normal, u).normalize();
 
-    // Find max distance from center to vertex for snug UV framing
+    // Find circumradius of the pentagon for exact edge-to-edge UV framing
     let maxDist = 0.001;
-    for (let i = 0; i < 9; i++) {
-      tempA.fromBufferAttribute(posAttr, start + i).sub(center);
-      const du = Math.abs(tempA.dot(u));
-      const dv = Math.abs(tempA.dot(v));
-      maxDist = Math.max(maxDist, Math.hypot(du, dv));
+    for (const p of uniqueVerts) {
+      tempA.subVectors(p, center);
+      maxDist = Math.max(maxDist, Math.hypot(tempA.dot(u), tempA.dot(v)));
     }
 
-    // Scale slightly larger so medallion fits gracefully inside the pentagon
-    const uvScale = maxDist * 1.48;
+    // Map pentagon cleanly inside [0.02..0.98] so green/red die rim frames every face
+    const uvScale = maxDist * 1.02;
     for (let i = 0; i < 9; i++) {
       const vi = start + i;
       tempA.fromBufferAttribute(posAttr, vi).sub(center);
@@ -275,7 +276,7 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = ({
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 0.95;
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
       renderer.shadowMap.enabled = !isSoftwareGl;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -296,21 +297,15 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = ({
 
     const scene = new THREE.Scene();
 
-    // Studio PBR environment reflection
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmrem.dispose();
-
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 60);
     camera.position.set(0, 6.4, 4.9);
     camera.lookAt(0, 0.25, 0);
 
-    // Warm tabletop lighting rig
-    const hemi = new THREE.HemisphereLight('#fff4de', '#1e4230', 0.95);
+    // Balanced warm tabletop lighting calibrated for Three.js physical units (no white env glare)
+    const hemi = new THREE.HemisphereLight('#fff4e0', '#183626', 1.15);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight('#fff2d6', 1.85);
+    const keyLight = new THREE.DirectionalLight('#fff0d2', 1.95);
     keyLight.position.set(4.5, 9.5, 5.5);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -323,7 +318,7 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = ({
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#a7e0be', 0.55);
+    const rimLight = new THREE.DirectionalLight('#8ac8a3', 0.35);
     rimLight.position.set(-5, 4, -4);
     scene.add(rimLight);
 
@@ -371,27 +366,27 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = ({
     // Create crisp 12-face CanvasTextures for Green Die & Red Die
     const greenTextures: THREE.CanvasTexture[] = [];
     const greenMaterials: THREE.MeshStandardMaterial[] = GREEN_DIE_FACES.map((face) => {
-      const tex = new THREE.CanvasTexture(drawDieFaceTexture(face, 'green', 384));
+      const tex = new THREE.CanvasTexture(drawDieFaceTexture(face, 'green', 512));
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       greenTextures.push(tex);
       return new THREE.MeshStandardMaterial({
         map: tex,
-        roughness: 0.36,
-        metalness: 0.05,
+        roughness: 0.85,
+        metalness: 0.0,
       });
     });
 
     const redTextures: THREE.CanvasTexture[] = [];
     const redMaterials: THREE.MeshStandardMaterial[] = RED_DIE_FACES.map((face) => {
-      const tex = new THREE.CanvasTexture(drawDieFaceTexture(face, 'red', 384));
+      const tex = new THREE.CanvasTexture(drawDieFaceTexture(face, 'red', 512));
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       redTextures.push(tex);
       return new THREE.MeshStandardMaterial({
         map: tex,
-        roughness: 0.36,
-        metalness: 0.05,
+        roughness: 0.85,
+        metalness: 0.0,
       });
     });
 
@@ -422,8 +417,8 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = ({
       k6Textures.push(tex);
       return new THREE.MeshStandardMaterial({
         map: tex,
-        roughness: 0.34,
-        metalness: 0.08,
+        roughness: 0.8,
+        metalness: 0.0,
       });
     });
     const k6Mesh = new THREE.Mesh(k6Geo, k6Materials);
@@ -590,7 +585,6 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = ({
       railMat.dispose();
       greenEdgeMat.dispose();
       redEdgeMat.dispose();
-      envTex.dispose();
       renderer.dispose();
       sceneRefs.current.requestRender = null;
     };

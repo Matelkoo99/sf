@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Clock, Plus, RefreshCw, Trophy, Users, ArrowRight } from 'lucide-react';
+import { ArrowLeft, BookOpen, Clock, Plus, RefreshCw, Trophy, Users, ArrowRight } from 'lucide-react';
 import {
   DEFAULT_ROOM_SETTINGS,
   LeaderboardEntry,
@@ -19,6 +19,7 @@ interface LobbyViewProps {
   onQuickBots: (playerCount: number, settings: RoomSettings) => Promise<void>;
   onJoinRoom: (code: string) => void;
   onOpenRules: () => void;
+  onBackToHub?: () => void;
   error: string | null;
   busy: boolean;
 }
@@ -33,6 +34,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onQuickBots,
   onJoinRoom,
   onOpenRules,
+  onBackToHub,
   error,
   busy,
 }) => {
@@ -52,9 +54,21 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     <div className="felt-surface min-h-screen text-[#f5efe2]">
       {/* Clean 3-zone top bar */}
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-8 border-b border-[#e5d5b5]/15 px-6 py-4">
-        <span className="font-display text-xl font-bold tracking-tight text-[#fbf6ea] whitespace-nowrap shrink-0">
-          Superfarmer
-        </span>
+        <div className="flex items-center gap-4 shrink-0">
+          {onBackToHub && (
+            <button
+              type="button"
+              onClick={onBackToHub}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#d2c6b0] transition-colors hover:text-white whitespace-nowrap shrink-0"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Wybór gry
+            </button>
+          )}
+          <span className="font-display text-xl font-bold tracking-tight text-[#fbf6ea] whitespace-nowrap shrink-0">
+            Superfarmer
+          </span>
+        </div>
 
         <nav className="hidden items-center gap-6 text-sm font-medium text-[#e0d4bc]/85 md:flex">
           <a href="#stworz" className="transition-colors hover:text-white whitespace-nowrap shrink-0">

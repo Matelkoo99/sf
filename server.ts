@@ -33,6 +33,83 @@ import {
   getInitialBank,
   hasFullWinningHerd,
 } from './shared/gameTypes.ts';
+import {
+  attachCatanClient,
+  catanRooms,
+  createCatanRoom,
+  detachCatanClient,
+  getPublicCatanRooms,
+  handleCatanMessage,
+  sanitizeCatanSettings,
+  tickCatanRooms,
+} from './catanServer.ts';
+import type { CatanClientMessage } from './shared/catanTypes.ts';
+import {
+  attachTtrClient,
+  createTtrRoom,
+  detachTtrClient,
+  getPublicTtrRooms,
+  handleTtrMessage,
+  sanitizeTtrSettings,
+  tickTtrRooms,
+  ttrRooms,
+} from './ttrServer.ts';
+import type { TtrClientMessage } from './shared/ttrTypes.ts';
+import {
+  attachEkClient,
+  createEkRoom,
+  detachEkClient,
+  ekRooms,
+  getPublicEkRooms,
+  handleEkMessage,
+  sanitizeEkSettings,
+  tickEkRooms,
+} from './ekServer.ts';
+import type { EkClientMessage } from './shared/ekTypes.ts';
+import {
+  attachSplendorClient,
+  createSplendorRoom,
+  detachSplendorClient,
+  getPublicSplendorRooms,
+  handleSplendorMessage,
+  sanitizeSplendorSettings,
+  splendorRooms,
+  tickSplendorRooms,
+} from './splendorServer.ts';
+import type { SplendorClientMessage } from './shared/splendorTypes.ts';
+import {
+  attachCitadelsClient,
+  citadelsRooms,
+  createCitadelsRoom,
+  detachCitadelsClient,
+  getPublicCitadelsRooms,
+  handleCitadelsMessage,
+  sanitizeCitadelsSettings,
+  tickCitadelsRooms,
+} from './citadelsServer.ts';
+import type { CitadelsClientMessage } from './shared/citadelsTypes.ts';
+import {
+  attachSheriffClient,
+  createSheriffRoom,
+  detachSheriffClient,
+  getPublicSheriffRooms,
+  handleSheriffMessage,
+  sanitizeSheriffSettings,
+  sheriffRooms,
+  tickSheriffRooms,
+} from './sheriffServer.ts';
+import type { SheriffClientMessage } from './shared/sheriffTypes.ts';
+import {
+  attachKeyflowerClient,
+  createKeyflowerRoom,
+  detachKeyflowerClient,
+  getPublicKeyflowerRooms,
+  handleKeyflowerMessage,
+  keyflowerRooms,
+  sanitizeKeyflowerSettings,
+  tickKeyflowerRooms,
+} from './keyflowerServer.ts';
+import type { KeyflowerClientMessage } from './shared/keyflowerTypes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -128,7 +205,17 @@ function generateRoomCode(): string {
     for (let i = 0; i < 5; i++) {
       code += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
     }
-    if (!rooms.has(code)) return code;
+    if (
+      !rooms.has(code) &&
+      !catanRooms.has(code) &&
+      !ttrRooms.has(code) &&
+      !ekRooms.has(code) &&
+      !splendorRooms.has(code) &&
+      !citadelsRooms.has(code) &&
+      !sheriffRooms.has(code) &&
+      !keyflowerRooms.has(code)
+    )
+      return code;
   }
   return `F${crypto.randomInt(1000, 9999)}`;
 }
@@ -1261,6 +1348,13 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     rooms: rooms.size,
+    catanRooms: catanRooms.size,
+    ttrRooms: ttrRooms.size,
+    ekRooms: ekRooms.size,
+    splendorRooms: splendorRooms.size,
+    citadelsRooms: citadelsRooms.size,
+    sheriffRooms: sheriffRooms.size,
+    keyflowerRooms: keyflowerRooms.size,
     clients: clients.size,
     uptime: Math.floor(process.uptime()),
   });
@@ -1295,6 +1389,169 @@ app.post('/api/rooms', (req, res) => {
   const settings = sanitizeSettings(req.body?.settings);
   const room = createRoom(settings);
   res.json({ code: room.state.code });
+});
+
+app.get('/api/catan/rooms', (_req, res) => {
+  res.json({ rooms: getPublicCatanRooms() });
+});
+
+app.post('/api/catan/rooms', (req, res) => {
+  const settings = sanitizeCatanSettings(req.body?.settings);
+  const room = createCatanRoom(
+    settings,
+    (code) =>
+      rooms.has(code) ||
+      ttrRooms.has(code) ||
+      ekRooms.has(code) ||
+      splendorRooms.has(code) ||
+      citadelsRooms.has(code) ||
+      sheriffRooms.has(code) ||
+      keyflowerRooms.has(code),
+  );
+  res.json({ code: room.state.code });
+});
+
+app.get('/api/ttr/rooms', (_req, res) => {
+  res.json({ rooms: getPublicTtrRooms() });
+});
+
+app.post('/api/ttr/rooms', (req, res) => {
+  const settings = sanitizeTtrSettings(req.body?.settings);
+  const room = createTtrRoom(
+    settings,
+    (code) =>
+      rooms.has(code) ||
+      catanRooms.has(code) ||
+      ekRooms.has(code) ||
+      splendorRooms.has(code) ||
+      citadelsRooms.has(code) ||
+      sheriffRooms.has(code) ||
+      keyflowerRooms.has(code),
+  );
+  res.json({ code: room.state.code });
+});
+
+app.get('/api/ek/rooms', (_req, res) => {
+  res.json({ rooms: getPublicEkRooms() });
+});
+
+app.post('/api/ek/rooms', (req, res) => {
+  const settings = sanitizeEkSettings(req.body?.settings);
+  const room = createEkRoom(
+    settings,
+    (code) =>
+      rooms.has(code) ||
+      catanRooms.has(code) ||
+      ttrRooms.has(code) ||
+      splendorRooms.has(code) ||
+      citadelsRooms.has(code) ||
+      sheriffRooms.has(code) ||
+      keyflowerRooms.has(code),
+  );
+  res.json({ code: room.state.code });
+});
+
+app.get('/api/splendor/rooms', (_req, res) => {
+  res.json({ rooms: getPublicSplendorRooms() });
+});
+
+app.post('/api/splendor/rooms', (req, res) => {
+  const settings = sanitizeSplendorSettings(req.body?.settings);
+  const room = createSplendorRoom(
+    settings,
+    (code) =>
+      rooms.has(code) ||
+      catanRooms.has(code) ||
+      ttrRooms.has(code) ||
+      ekRooms.has(code) ||
+      citadelsRooms.has(code) ||
+      sheriffRooms.has(code) ||
+      keyflowerRooms.has(code),
+  );
+  res.json({ code: room.state.code });
+});
+
+app.get('/api/citadels/rooms', (_req, res) => {
+  res.json({ rooms: getPublicCitadelsRooms() });
+});
+
+app.post('/api/citadels/rooms', (req, res) => {
+  const settings = sanitizeCitadelsSettings(req.body?.settings);
+  const room = createCitadelsRoom(
+    settings,
+    (code) =>
+      rooms.has(code) ||
+      catanRooms.has(code) ||
+      ttrRooms.has(code) ||
+      ekRooms.has(code) ||
+      splendorRooms.has(code) ||
+      sheriffRooms.has(code) ||
+      keyflowerRooms.has(code),
+  );
+  res.json({ code: room.state.code });
+});
+
+app.get('/api/sheriff/rooms', (_req, res) => {
+  res.json({ rooms: getPublicSheriffRooms() });
+});
+
+app.post('/api/sheriff/rooms', (req, res) => {
+  const settings = sanitizeSheriffSettings(req.body?.settings);
+  const room = createSheriffRoom(
+    settings,
+    (code) =>
+      rooms.has(code) ||
+      catanRooms.has(code) ||
+      ttrRooms.has(code) ||
+      ekRooms.has(code) ||
+      splendorRooms.has(code) ||
+      citadelsRooms.has(code) ||
+      keyflowerRooms.has(code),
+  );
+  res.json({ code: room.code });
+});
+
+app.get('/api/keyflower/rooms', (_req, res) => {
+  res.json({ rooms: getPublicKeyflowerRooms() });
+});
+
+app.post('/api/keyflower/rooms', (req, res) => {
+  const settings = sanitizeKeyflowerSettings(req.body?.settings);
+  const room = createKeyflowerRoom(
+    settings,
+    (code) =>
+      rooms.has(code) ||
+      catanRooms.has(code) ||
+      ttrRooms.has(code) ||
+      ekRooms.has(code) ||
+      splendorRooms.has(code) ||
+      citadelsRooms.has(code) ||
+      sheriffRooms.has(code),
+  );
+  res.json({ code: room.code });
+});
+
+app.get('/api/room-info/:code', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  if (catanRooms.has(code)) {
+    res.json({ exists: true, game: 'catan', code });
+  } else if (ttrRooms.has(code)) {
+    res.json({ exists: true, game: 'ttr', code });
+  } else if (ekRooms.has(code)) {
+    res.json({ exists: true, game: 'ek', code });
+  } else if (splendorRooms.has(code)) {
+    res.json({ exists: true, game: 'splendor', code });
+  } else if (citadelsRooms.has(code)) {
+    res.json({ exists: true, game: 'citadels', code });
+  } else if (sheriffRooms.has(code)) {
+    res.json({ exists: true, game: 'sheriff', code });
+  } else if (keyflowerRooms.has(code)) {
+    res.json({ exists: true, game: 'keyflower', code });
+  } else if (rooms.has(code)) {
+    res.json({ exists: true, game: 'superfarmer', code });
+  } else {
+    res.json({ exists: false, game: null, code });
+  }
 });
 
 const distPath = path.resolve(__dirname, 'dist');
@@ -1334,12 +1591,63 @@ async function setupServer() {
 
       if (msg.type === 'room:join') {
         const code = String(msg.roomCode || '').trim().toUpperCase();
-        const sessionId = String(msg.sessionId || '').trim().slice(0, 64) || crypto.randomUUID();
+        const sid = String(msg.sessionId || '').trim().slice(0, 64) || crypto.randomUUID();
+        const detachOthers = () => {
+          detachCatanClient(conn);
+          detachTtrClient(conn);
+          detachEkClient(conn);
+          detachSplendorClient(conn);
+          detachCitadelsClient(conn);
+          detachSheriffClient(conn);
+          detachKeyflowerClient(conn);
+        };
+        if (catanRooms.has(code)) {
+          detachOthers();
+          attachCatanClient(conn);
+          handleCatanMessage(conn, msg as unknown as CatanClientMessage);
+          return;
+        }
+        if (ttrRooms.has(code)) {
+          detachOthers();
+          attachTtrClient(conn);
+          handleTtrMessage(conn, msg as unknown as TtrClientMessage);
+          return;
+        }
+        if (ekRooms.has(code)) {
+          detachOthers();
+          attachEkClient(conn);
+          handleEkMessage(conn, msg as unknown as EkClientMessage);
+          return;
+        }
+        if (splendorRooms.has(code)) {
+          detachOthers();
+          attachSplendorClient(conn);
+          handleSplendorMessage(conn, msg as unknown as SplendorClientMessage);
+          return;
+        }
+        if (citadelsRooms.has(code)) {
+          detachOthers();
+          attachCitadelsClient(conn);
+          handleCitadelsMessage(conn, msg as unknown as CitadelsClientMessage);
+          return;
+        }
+        if (sheriffRooms.has(code)) {
+          detachOthers();
+          attachSheriffClient(conn, code, sid, String(msg.playerName || 'Kupiec'));
+          return;
+        }
+        if (keyflowerRooms.has(code)) {
+          detachOthers();
+          attachKeyflowerClient(conn, code, sid, String(msg.playerName || 'Osadnik'));
+          return;
+        }
+        const sessionId = sid;
         const room = rooms.get(code);
         if (!room) {
           sendJson(ws, { type: 'room:error', message: `Pokój „${code}” nie istnieje.` });
           return;
         }
+        detachOthers();
         const joined = addPlayerOrSpectator(room, sessionId, msg.playerName);
         if (!joined.ok) {
           sendJson(ws, { type: 'room:error', message: joined.error ?? 'Nie udało się dołączyć.' });
@@ -1353,6 +1661,34 @@ async function setupServer() {
       }
 
       if (!conn.roomCode || !conn.sessionId) return;
+      if (catanRooms.has(conn.roomCode)) {
+        handleCatanMessage(conn, msg as unknown as CatanClientMessage);
+        return;
+      }
+      if (ttrRooms.has(conn.roomCode)) {
+        handleTtrMessage(conn, msg as unknown as TtrClientMessage);
+        return;
+      }
+      if (ekRooms.has(conn.roomCode)) {
+        handleEkMessage(conn, msg as unknown as EkClientMessage);
+        return;
+      }
+      if (splendorRooms.has(conn.roomCode)) {
+        handleSplendorMessage(conn, msg as unknown as SplendorClientMessage);
+        return;
+      }
+      if (citadelsRooms.has(conn.roomCode)) {
+        handleCitadelsMessage(conn, msg as unknown as CitadelsClientMessage);
+        return;
+      }
+      if (sheriffRooms.has(conn.roomCode)) {
+        handleSheriffMessage(conn, msg as unknown as SheriffClientMessage);
+        return;
+      }
+      if (keyflowerRooms.has(conn.roomCode)) {
+        handleKeyflowerMessage(conn, msg as unknown as KeyflowerClientMessage);
+        return;
+      }
       const room = rooms.get(conn.roomCode);
       if (!room) return;
       const player = room.state.players.find((p) => p.id === conn.sessionId);
@@ -1577,6 +1913,13 @@ async function setupServer() {
 
     ws.on('close', () => {
       clients.delete(conn);
+      detachCatanClient(conn);
+      detachTtrClient(conn);
+      detachEkClient(conn);
+      detachSplendorClient(conn);
+      detachCitadelsClient(conn);
+      detachSheriffClient(conn);
+      detachKeyflowerClient(conn);
       if (conn.roomCode && conn.sessionId) {
         const room = rooms.get(conn.roomCode);
         if (room) {
@@ -1649,6 +1992,13 @@ async function setupServer() {
         }
       }
     }
+    tickCatanRooms(now);
+    tickTtrRooms(now);
+    tickEkRooms(now);
+    tickSplendorRooms(now);
+    tickCitadelsRooms(now);
+    tickSheriffRooms(now);
+    tickKeyflowerRooms(now);
   }, 1000);
 
   if (!IS_PROD && !isRunningFromDist) {
