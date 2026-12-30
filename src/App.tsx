@@ -109,6 +109,36 @@ import { KeyflowerLobbyView } from './components/keyflower/KeyflowerLobbyView';
 import { KeyflowerWaitingRoom } from './components/keyflower/KeyflowerWaitingRoom';
 import { KeyflowerBoardView } from './components/keyflower/KeyflowerBoardView';
 import { KeyflowerRulesModal } from './components/keyflower/KeyflowerRulesModal';
+import {
+  DEFAULT_MONOPOLY_SETTINGS,
+  MonopolyClientMessage,
+  MonopolyRoomState,
+  MonopolyRoomSummary,
+  MonopolyServerMessage,
+  MonopolySettings,
+} from '../shared/monopolyTypes';
+import { MonopolyLobbyView } from './components/monopoly/MonopolyLobbyView';
+import { MonopolyWaitingRoom } from './components/monopoly/MonopolyWaitingRoom';
+import {
+  MonopolyBoardView,
+  MonopolyReactionBroadcast,
+} from './components/monopoly/MonopolyBoardView';
+import { MonopolyRulesModal } from './components/monopoly/MonopolyRulesModal';
+import {
+  DEFAULT_POKER_SETTINGS,
+  PokerClientMessage,
+  PokerRoomState,
+  PokerRoomSummary,
+  PokerServerMessage,
+  PokerSettings,
+} from '../shared/pokerTypes';
+import { PokerLobbyView } from './components/poker/PokerLobbyView';
+import { PokerWaitingRoom } from './components/poker/PokerWaitingRoom';
+import {
+  PokerReactionBroadcast,
+  PokerTableView,
+} from './components/poker/PokerTableView';
+import { PokerRulesModal } from './components/poker/PokerRulesModal';
 import { OfflineBanner } from './components/OfflineBanner';
 
 const SESSION_KEY = 'superfarmer_session_id';
@@ -141,7 +171,9 @@ type ActiveGameMenu =
   | 'splendor'
   | 'citadels'
   | 'sheriff'
-  | 'keyflower';
+  | 'keyflower'
+  | 'monopoly'
+  | 'poker';
 
 export default function App() {
   const [sessionId] = useState<string>(() => getOrCreateSessionId());
@@ -194,6 +226,16 @@ export default function App() {
   const [keyflowerReactions, setKeyflowerReactions] = useState<KeyflowerReactionBroadcast[]>([]);
   const [keyflowerRulesOpen, setKeyflowerRulesOpen] = useState(false);
 
+  // Monopoly room state
+  const [monopolyRoom, setMonopolyRoom] = useState<MonopolyRoomState | null>(null);
+  const [monopolyReactions, setMonopolyReactions] = useState<MonopolyReactionBroadcast[]>([]);
+  const [monopolyRulesOpen, setMonopolyRulesOpen] = useState(false);
+
+  // Poker room state
+  const [pokerRoom, setPokerRoom] = useState<PokerRoomState | null>(null);
+  const [pokerReactions, setPokerReactions] = useState<PokerReactionBroadcast[]>([]);
+  const [pokerRulesOpen, setPokerRulesOpen] = useState(false);
+
   const [rulesMode, setRulesMode] = useState<'simple' | 'full'>('full');
 
   // Shared state
@@ -207,6 +249,8 @@ export default function App() {
   const [citadelsPublicRooms, setCitadelsPublicRooms] = useState<CitadelsRoomSummary[]>([]);
   const [sheriffPublicRooms, setSheriffPublicRooms] = useState<SheriffRoomSummary[]>([]);
   const [keyflowerPublicRooms, setKeyflowerPublicRooms] = useState<KeyflowerRoomSummary[]>([]);
+  const [monopolyPublicRooms, setMonopolyPublicRooms] = useState<MonopolyRoomSummary[]>([]);
+  const [pokerPublicRooms, setPokerPublicRooms] = useState<PokerRoomSummary[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -226,6 +270,11 @@ export default function App() {
   const lastCitadelsStatusRef = useRef<string | null>(null);
   const lastSheriffStatusRef = useRef<string | null>(null);
   const lastKeyflowerStatusRef = useRef<string | null>(null);
+  const lastMonopolyStatusRef = useRef<string | null>(null);
+  const lastMonopolyRollIdRef = useRef<number>(-1);
+  const lastPokerStatusRef = useRef<string | null>(null);
+  const lastPokerActionIdRef = useRef<number>(-1);
+  const lastPokerPhaseRef = useRef<string | null>(null);
   const playerNameRef = useRef<string>(playerName);
   const reconnectTimerRef = useRef<number | null>(null);
   const pendingBotsRef = useRef<number>(0);
@@ -254,7 +303,9 @@ export default function App() {
         | SplendorClientMessage
         | CitadelsClientMessage
         | SheriffClientMessage
-        | KeyflowerClientMessage,
+        | KeyflowerClientMessage
+        | MonopolyClientMessage
+        | PokerClientMessage,
     ) => {
       const ws = wsRef.current;
       if (ws && ws.readyState === WebSocket.OPEN) {
@@ -266,7 +317,7 @@ export default function App() {
 
   const fetchLobbyData = useCallback(async () => {
     try {
-      const [roomsRes, catanRes, ttrRes, ekRes, spRes, citRes, shfRes, kfRes, lbRes] =
+      const [roomsRes, catanRes, ttrRes, ekRes, spRes, citRes, shfRes, kfRes, monRes, pkRes, lbRes] =
         await Promise.all([
           fetch('/api/rooms'),
           fetch('/api/catan/rooms'),
@@ -276,6 +327,8 @@ export default function App() {
           fetch('/api/citadels/rooms'),
           fetch('/api/sheriff/rooms'),
           fetch('/api/keyflower/rooms'),
+          fetch('/api/monopoly/rooms'),
+          fetch('/api/poker/rooms'),
           fetch('/api/leaderboard'),
         ]);
       if (roomsRes.ok) {
@@ -309,6 +362,14 @@ export default function App() {
       if (kfRes.ok) {
         const data = (await kfRes.json()) as { rooms?: KeyflowerRoomSummary[] };
         if (Array.isArray(data.rooms)) setKeyflowerPublicRooms(data.rooms);
+      }
+      if (monRes.ok) {
+        const data = (await monRes.json()) as { rooms?: MonopolyRoomSummary[] };
+        if (Array.isArray(data.rooms)) setMonopolyPublicRooms(data.rooms);
+      }
+      if (pkRes.ok) {
+        const data = (await pkRes.json()) as { rooms?: PokerRoomSummary[] };
+        if (Array.isArray(data.rooms)) setPokerPublicRooms(data.rooms);
       }
       if (lbRes.ok) {
         const lbData = (await lbRes.json()) as { leaderboard?: LeaderboardEntry[] };
@@ -359,7 +420,9 @@ export default function App() {
             | SplendorServerMessage
             | CitadelsServerMessage
             | SheriffServerMessage
-            | KeyflowerServerMessage;
+            | KeyflowerServerMessage
+            | MonopolyServerMessage
+            | PokerServerMessage;
           try {
             msg = JSON.parse(String(ev.data)) as
               | WsServerMessage
@@ -369,7 +432,9 @@ export default function App() {
               | SplendorServerMessage
               | CitadelsServerMessage
               | SheriffServerMessage
-              | KeyflowerServerMessage;
+              | KeyflowerServerMessage
+              | MonopolyServerMessage
+              | PokerServerMessage;
           } catch {
             return;
           }
@@ -379,6 +444,7 @@ export default function App() {
             setTtrRoom(null);
             setEkRoom(null);
             setSplendorRoom(null);
+            setPokerRoom(null);
             setYouId(msg.youId);
             setIsSpectator(Boolean(msg.isSpectator));
             setRoom(msg.state);
@@ -655,6 +721,98 @@ export default function App() {
               sound.playVictory();
             }
             lastKeyflowerStatusRef.current = msg.state.status;
+          } else if (msg.type === 'mon:state') {
+            setRoom(null);
+            setCatanRoom(null);
+            setTtrRoom(null);
+            setEkRoom(null);
+            setSplendorRoom(null);
+            setCitadelsRoom(null);
+            setSheriffRoom(null);
+            setKeyflowerRoom(null);
+            setPokerRoom(null);
+            setYouId(msg.youId);
+            setIsSpectator(Boolean(msg.isSpectator));
+            setMonopolyRoom(msg.state);
+            setSelectedMenu('monopoly');
+            setBusy(false);
+
+            if (pendingBotsRef.current > 0 && msg.state.status === 'lobby') {
+              const count = pendingBotsRef.current;
+              pendingBotsRef.current = 0;
+              for (let i = 0; i < count; i++) {
+                ws.send(JSON.stringify({ type: 'room:addBot' }));
+              }
+              if (autoStartRef.current) {
+                autoStartRef.current = false;
+                window.setTimeout(() => {
+                  ws.send(JSON.stringify({ type: 'game:start' }));
+                }, 150);
+              }
+            }
+
+            const newRoll = msg.state.lastRoll;
+            if (newRoll && newRoll.id !== lastMonopolyRollIdRef.current) {
+              const isFresh = lastMonopolyRollIdRef.current !== -1;
+              lastMonopolyRollIdRef.current = newRoll.id;
+              if (isFresh) sound.playDiceRattle();
+            }
+
+            if (msg.state.status === 'finished' && lastMonopolyStatusRef.current === 'playing') {
+              sound.playVictory();
+            }
+            lastMonopolyStatusRef.current = msg.state.status;
+          } else if (msg.type === 'poker:state') {
+            setRoom(null);
+            setCatanRoom(null);
+            setTtrRoom(null);
+            setEkRoom(null);
+            setSplendorRoom(null);
+            setCitadelsRoom(null);
+            setSheriffRoom(null);
+            setKeyflowerRoom(null);
+            setMonopolyRoom(null);
+            setYouId(msg.youId);
+            setIsSpectator(Boolean(msg.isSpectator));
+            setPokerRoom(msg.state);
+            setSelectedMenu('poker');
+            setBusy(false);
+
+            if (pendingBotsRef.current > 0 && msg.state.status === 'lobby') {
+              const count = pendingBotsRef.current;
+              pendingBotsRef.current = 0;
+              for (let i = 0; i < count; i++) {
+                ws.send(JSON.stringify({ type: 'room:addBot' }));
+              }
+              if (autoStartRef.current) {
+                autoStartRef.current = false;
+                window.setTimeout(() => {
+                  ws.send(JSON.stringify({ type: 'game:start' }));
+                }, 150);
+              }
+            }
+
+            const newAction = msg.state.lastAction;
+            if (newAction && newAction.id !== lastPokerActionIdRef.current) {
+              const isFresh = lastPokerActionIdRef.current !== -1;
+              lastPokerActionIdRef.current = newAction.id;
+              if (isFresh) {
+                if (newAction.type === 'all_in') sound.playDiceRattle();
+                else if (newAction.type === 'raise' || newAction.type === 'call') sound.playTrade();
+                else if (newAction.type === 'win') sound.playGain();
+                else sound.playClick();
+              }
+            }
+
+            if (msg.state.phase === 'showdown' && lastPokerPhaseRef.current !== 'showdown') {
+              sound.playVictory();
+            }
+            lastPokerPhaseRef.current = msg.state.phase;
+
+            if (msg.state.status === 'finished' && lastPokerStatusRef.current === 'playing') {
+              sound.playVictory();
+            }
+            lastPokerStatusRef.current = msg.state.status;
           } else if (msg.type === 'game:reaction') {
             const rx = msg.reaction;
             setReactions((prev) => [...prev.slice(-5), rx]);
@@ -703,10 +861,38 @@ export default function App() {
             window.setTimeout(() => {
               setKeyflowerReactions((prev) => prev.filter((item) => item.id !== rx.id));
             }, 2800);
-          } else if (msg.type === 'room:error') {
+          } else if (msg.type === 'mon:reaction') {
+            const rx: MonopolyReactionBroadcast = {
+              id: msg.id,
+              playerId: msg.playerId,
+              playerName: msg.playerName,
+              emoji: msg.emoji,
+              label: msg.label,
+            };
+            setMonopolyReactions((prev) => [...prev.slice(-5), rx]);
+            window.setTimeout(() => {
+              setMonopolyReactions((prev) => prev.filter((item) => item.id !== rx.id));
+            }, 2800);
+          } else if (msg.type === 'chat:reaction') {
+            const rx: PokerReactionBroadcast = {
+              id: msg.id,
+              playerId: msg.playerId,
+              playerName: msg.playerName,
+              emoji: msg.emoji,
+              label: msg.label,
+            };
+            setPokerReactions((prev) => [...prev.slice(-5), rx]);
+            window.setTimeout(() => {
+              setPokerReactions((prev) => prev.filter((item) => item.id !== rx.id));
+            }, 2800);
+          } else if (msg.type === 'room:error' || msg.type === 'error') {
             setError(msg.message);
-            setBusy(false);
-            activeCodeRef.current = null;
+            if (msg.type === 'room:error') {
+              setBusy(false);
+              activeCodeRef.current = null;
+            } else {
+              pushToast(msg.message, 'warn');
+            }
           } else if (msg.type === 'room:kicked') {
             setRoom(null);
             setCatanRoom(null);
@@ -716,6 +902,8 @@ export default function App() {
             setCitadelsRoom(null);
             setSheriffRoom(null);
             setKeyflowerRoom(null);
+            setMonopolyRoom(null);
+            setPokerRoom(null);
             activeCodeRef.current = null;
             pushToast('Zostałeś usunięty z pokoju przez gospodarza.', 'warn');
           } else if (msg.type === 'game:toast') {
@@ -1144,6 +1332,106 @@ export default function App() {
     }
   };
 
+  // Monopoly room creation
+  const handleCreateMonopolyRoom = async (settings: MonopolySettings) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/monopoly/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings }),
+      });
+      if (!res.ok) throw new Error('Błąd serwera');
+      const data = (await res.json()) as { code: string };
+      lastMonopolyStatusRef.current = null;
+      lastMonopolyRollIdRef.current = -1;
+      connectAndJoin(data.code);
+    } catch {
+      setError('Nie udało się utworzyć pokoju Monopoly.');
+      setBusy(false);
+    }
+  };
+
+  const handleQuickMonopolyBots = async (playerCount: number, settings: MonopolySettings) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/monopoly/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          settings: {
+            ...settings,
+            maxPlayers: Math.max(2, Math.min(6, playerCount)),
+            isPublic: false,
+          },
+        }),
+      });
+      if (!res.ok) throw new Error('Błąd serwera');
+      const data = (await res.json()) as { code: string };
+      pendingBotsRef.current = Math.max(1, playerCount - 1);
+      autoStartRef.current = false;
+      lastMonopolyStatusRef.current = null;
+      lastMonopolyRollIdRef.current = -1;
+      connectAndJoin(data.code);
+    } catch {
+      setError('Nie udało się uruchomić Monopoly z botami.');
+      setBusy(false);
+    }
+  };
+
+  // Poker room creation
+  const handleCreatePokerRoom = async (settings: PokerSettings) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/poker/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings }),
+      });
+      if (!res.ok) throw new Error('Błąd serwera');
+      const data = (await res.json()) as { code: string };
+      lastPokerStatusRef.current = null;
+      lastPokerActionIdRef.current = -1;
+      lastPokerPhaseRef.current = null;
+      connectAndJoin(data.code);
+    } catch {
+      setError('Nie udało się utworzyć stołu Poker VIP.');
+      setBusy(false);
+    }
+  };
+
+  const handleQuickPokerBots = async (playerCount: number, settings: PokerSettings) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/poker/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          settings: {
+            ...settings,
+            maxPlayers: Math.max(2, Math.min(8, playerCount)),
+            isPublic: false,
+          },
+        }),
+      });
+      if (!res.ok) throw new Error('Błąd serwera');
+      const data = (await res.json()) as { code: string };
+      pendingBotsRef.current = Math.max(1, playerCount - 1);
+      autoStartRef.current = true;
+      lastPokerStatusRef.current = null;
+      lastPokerActionIdRef.current = -1;
+      lastPokerPhaseRef.current = null;
+      connectAndJoin(data.code);
+    } catch {
+      setError('Nie udało się uruchomić Pokera z botami.');
+      setBusy(false);
+    }
+  };
+
   const handleLeave = () => {
     sendWs({ type: 'room:leave' });
     activeCodeRef.current = null;
@@ -1160,6 +1448,8 @@ export default function App() {
     setCitadelsRoom(null);
     setSheriffRoom(null);
     setKeyflowerRoom(null);
+    setMonopolyRoom(null);
+    setPokerRoom(null);
     setIsSpectator(false);
     setReactions([]);
     setCatanReactions([]);
@@ -1169,6 +1459,8 @@ export default function App() {
     setCitadelsReactions([]);
     setSheriffReactions([]);
     setKeyflowerReactions([]);
+    setMonopolyReactions([]);
+    setPokerReactions([]);
     lastRollIdRef.current = -1;
     lastCatanRollIdRef.current = -1;
     lastStatusRef.current = null;
@@ -1180,6 +1472,11 @@ export default function App() {
     lastCitadelsStatusRef.current = null;
     lastSheriffStatusRef.current = null;
     lastKeyflowerStatusRef.current = null;
+    lastMonopolyStatusRef.current = null;
+    lastMonopolyRollIdRef.current = -1;
+    lastPokerStatusRef.current = null;
+    lastPokerActionIdRef.current = -1;
+    lastPokerPhaseRef.current = null;
     const url = new URL(window.location.href);
     url.searchParams.delete('room');
     window.history.replaceState({}, '', url.toString());
@@ -1629,6 +1926,74 @@ export default function App() {
             onOpenRules={() => setKeyflowerRulesOpen(true)}
           />
         )
+      ) : monopolyRoom ? (
+        monopolyRoom.status === 'lobby' ? (
+          <MonopolyWaitingRoom
+            room={monopolyRoom}
+            youId={youId}
+            onUpdateSettings={(s) => sendWs({ type: 'room:updateSettings', settings: s })}
+            onCustomize={(opts) => sendWs({ type: 'mon:customize', ...opts })}
+            onAddBot={() => sendWs({ type: 'room:addBot' })}
+            onRemoveBot={(botId) => sendWs({ type: 'room:removeBot', botId })}
+            onKickPlayer={(playerId) => sendWs({ type: 'room:kickPlayer', playerId })}
+            onTransferHost={(playerId) => sendWs({ type: 'room:transferHost', playerId })}
+            onStartGame={() => sendWs({ type: 'game:start' })}
+            onLeave={handleLeave}
+            onOpenRules={(mode = 'full') => {
+              setRulesMode(mode);
+              setMonopolyRulesOpen(true);
+            }}
+          />
+        ) : (
+          <MonopolyBoardView
+            room={monopolyRoom}
+            youId={youId}
+            isSpectator={isSpectator}
+            reactions={monopolyReactions}
+            onSend={(m) => {
+              sound.playClick();
+              sendWs(m);
+            }}
+            onLeave={handleLeave}
+            onOpenRules={(mode = 'full') => {
+              setRulesMode(mode);
+              setMonopolyRulesOpen(true);
+            }}
+          />
+        )
+      ) : pokerRoom ? (
+        pokerRoom.status === 'lobby' ? (
+          <PokerWaitingRoom
+            room={pokerRoom}
+            youId={youId}
+            onUpdateSettings={(s) => sendWs({ type: 'room:updateSettings', settings: s })}
+            onAddBot={() => sendWs({ type: 'room:addBot' })}
+            onRemoveBot={(botId) => sendWs({ type: 'room:removeBot', botId })}
+            onKickPlayer={(playerId) => sendWs({ type: 'room:kickPlayer', playerId })}
+            onTransferHost={(playerId) => sendWs({ type: 'room:transferHost', playerId })}
+            onStartGame={() => sendWs({ type: 'game:start' })}
+            onLeave={handleLeave}
+            onOpenRules={(mode = 'simple') => {
+              setRulesMode(mode);
+              setPokerRulesOpen(true);
+            }}
+          />
+        ) : (
+          <PokerTableView
+            room={pokerRoom}
+            youId={youId}
+            isSpectator={isSpectator}
+            reactions={pokerReactions}
+            onSend={(m) => {
+              sendWs(m);
+            }}
+            onLeave={handleLeave}
+            onOpenRules={(mode = 'simple') => {
+              setRulesMode(mode);
+              setPokerRulesOpen(true);
+            }}
+          />
+        )
       ) : selectedMenu === 'superfarmer' ? (
         <LobbyView
           playerName={playerName}
@@ -1791,6 +2156,55 @@ export default function App() {
           error={error}
           busy={busy}
         />
+      ) : selectedMenu === 'monopoly' ? (
+        <MonopolyLobbyView
+          playerName={playerName}
+          onPlayerNameChange={handlePlayerNameChange}
+          publicRooms={monopolyPublicRooms}
+          onRefreshRooms={() => void fetchLobbyData()}
+          onCreateRoom={handleCreateMonopolyRoom}
+          onQuickBots={handleQuickMonopolyBots}
+          onJoinRoom={(code) => {
+            lastMonopolyStatusRef.current = null;
+            lastMonopolyRollIdRef.current = -1;
+            connectAndJoin(code);
+          }}
+          onOpenRules={(mode = 'full') => {
+            setRulesMode(mode);
+            setMonopolyRulesOpen(true);
+          }}
+          onBackToHub={() => {
+            setError(null);
+            setSelectedMenu('hub');
+          }}
+          error={error}
+          busy={busy}
+        />
+      ) : selectedMenu === 'poker' ? (
+        <PokerLobbyView
+          playerName={playerName}
+          onPlayerNameChange={handlePlayerNameChange}
+          publicRooms={pokerPublicRooms}
+          onRefreshRooms={() => void fetchLobbyData()}
+          onCreateRoom={handleCreatePokerRoom}
+          onQuickBots={handleQuickPokerBots}
+          onJoinRoom={(code) => {
+            lastPokerStatusRef.current = null;
+            lastPokerActionIdRef.current = -1;
+            lastPokerPhaseRef.current = null;
+            connectAndJoin(code);
+          }}
+          onOpenRules={(mode = 'simple') => {
+            setRulesMode(mode);
+            setPokerRulesOpen(true);
+          }}
+          onBackToHub={() => {
+            setError(null);
+            setSelectedMenu('hub');
+          }}
+          error={error}
+          busy={busy}
+        />
       ) : (
         <GameHubView
           playerName={playerName}
@@ -1803,6 +2217,8 @@ export default function App() {
           citadelsRooms={citadelsPublicRooms}
           sheriffRooms={sheriffPublicRooms}
           keyflowerRooms={keyflowerPublicRooms}
+          monopolyRooms={monopolyPublicRooms}
+          pokerRooms={pokerPublicRooms}
           onRefreshRooms={() => void fetchLobbyData()}
           onSelectGame={(game) => {
             setError(null);
@@ -1817,7 +2233,9 @@ export default function App() {
             else if (game === 'splendor') setSplendorRulesOpen(true);
             else if (game === 'citadels') setCitadelsRulesOpen(true);
             else if (game === 'sheriff') setSheriffRulesOpen(true);
-            else setKeyflowerRulesOpen(true);
+            else if (game === 'keyflower') setKeyflowerRulesOpen(true);
+            else if (game === 'monopoly') setMonopolyRulesOpen(true);
+            else setPokerRulesOpen(true);
           }}
           onQuickSuperfarmer={() => handleQuickBots(4, { ...DEFAULT_ROOM_SETTINGS, maxPlayers: 4 })}
           onQuickCatan={() => handleQuickCatanBots(4, { ...DEFAULT_CATAN_SETTINGS, maxPlayers: 4 })}
@@ -1834,6 +2252,12 @@ export default function App() {
           }
           onQuickKeyflower={() =>
             handleQuickKeyflowerBots(4, { ...DEFAULT_KEYFLOWER_SETTINGS, maxPlayers: 4 })
+          }
+          onQuickMonopoly={() =>
+            handleQuickMonopolyBots(4, { ...DEFAULT_MONOPOLY_SETTINGS, maxPlayers: 4 })
+          }
+          onQuickPoker={() =>
+            handleQuickPokerBots(6, { ...DEFAULT_POKER_SETTINGS, maxPlayers: 6 })
           }
           onJoinCode={(code) => connectAndJoin(code)}
           error={error}
@@ -1876,6 +2300,16 @@ export default function App() {
         open={keyflowerRulesOpen}
         initialMode={rulesMode}
         onClose={() => setKeyflowerRulesOpen(false)}
+      />
+      <MonopolyRulesModal
+        open={monopolyRulesOpen}
+        initialMode={rulesMode}
+        onClose={() => setMonopolyRulesOpen(false)}
+      />
+      <PokerRulesModal
+        open={pokerRulesOpen}
+        initialMode={rulesMode}
+        onClose={() => setPokerRulesOpen(false)}
       />
       <OfflineBanner />
 

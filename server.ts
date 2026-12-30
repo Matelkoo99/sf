@@ -110,6 +110,28 @@ import {
   tickKeyflowerRooms,
 } from './keyflowerServer.ts';
 import type { KeyflowerClientMessage } from './shared/keyflowerTypes.ts';
+import {
+  attachMonopolyClient,
+  createMonopolyRoom,
+  detachMonopolyClient,
+  getPublicMonopolyRooms,
+  handleMonopolyMessage,
+  monopolyRooms,
+  sanitizeMonopolySettings,
+  tickMonopolyRooms,
+} from './monopolyServer.ts';
+import type { MonopolyClientMessage } from './shared/monopolyTypes.ts';
+import {
+  attachPokerClient,
+  createPokerRoom,
+  detachPokerClient,
+  getPublicPokerRooms,
+  handlePokerMessage,
+  pokerRooms,
+  sanitizePokerSettings,
+  tickPokerRooms,
+} from './pokerServer.ts';
+import type { PokerClientMessage } from './shared/pokerTypes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -213,7 +235,8 @@ function generateRoomCode(): string {
       !splendorRooms.has(code) &&
       !citadelsRooms.has(code) &&
       !sheriffRooms.has(code) &&
-      !keyflowerRooms.has(code)
+      !keyflowerRooms.has(code) &&
+      !monopolyRooms.has(code)
     )
       return code;
   }
@@ -1355,6 +1378,7 @@ app.get('/api/health', (_req, res) => {
     citadelsRooms: citadelsRooms.size,
     sheriffRooms: sheriffRooms.size,
     keyflowerRooms: keyflowerRooms.size,
+    monopolyRooms: monopolyRooms.size,
     clients: clients.size,
     uptime: Math.floor(process.uptime()),
   });
@@ -1406,7 +1430,8 @@ app.post('/api/catan/rooms', (req, res) => {
       splendorRooms.has(code) ||
       citadelsRooms.has(code) ||
       sheriffRooms.has(code) ||
-      keyflowerRooms.has(code),
+      keyflowerRooms.has(code) ||
+      monopolyRooms.has(code),
   );
   res.json({ code: room.state.code });
 });
@@ -1426,7 +1451,8 @@ app.post('/api/ttr/rooms', (req, res) => {
       splendorRooms.has(code) ||
       citadelsRooms.has(code) ||
       sheriffRooms.has(code) ||
-      keyflowerRooms.has(code),
+      keyflowerRooms.has(code) ||
+      monopolyRooms.has(code),
   );
   res.json({ code: room.state.code });
 });
@@ -1446,7 +1472,8 @@ app.post('/api/ek/rooms', (req, res) => {
       splendorRooms.has(code) ||
       citadelsRooms.has(code) ||
       sheriffRooms.has(code) ||
-      keyflowerRooms.has(code),
+      keyflowerRooms.has(code) ||
+      monopolyRooms.has(code),
   );
   res.json({ code: room.state.code });
 });
@@ -1466,7 +1493,8 @@ app.post('/api/splendor/rooms', (req, res) => {
       ekRooms.has(code) ||
       citadelsRooms.has(code) ||
       sheriffRooms.has(code) ||
-      keyflowerRooms.has(code),
+      keyflowerRooms.has(code) ||
+      monopolyRooms.has(code),
   );
   res.json({ code: room.state.code });
 });
@@ -1486,7 +1514,8 @@ app.post('/api/citadels/rooms', (req, res) => {
       ekRooms.has(code) ||
       splendorRooms.has(code) ||
       sheriffRooms.has(code) ||
-      keyflowerRooms.has(code),
+      keyflowerRooms.has(code) ||
+      monopolyRooms.has(code),
   );
   res.json({ code: room.state.code });
 });
@@ -1506,7 +1535,8 @@ app.post('/api/sheriff/rooms', (req, res) => {
       ekRooms.has(code) ||
       splendorRooms.has(code) ||
       citadelsRooms.has(code) ||
-      keyflowerRooms.has(code),
+      keyflowerRooms.has(code) ||
+      monopolyRooms.has(code),
   );
   res.json({ code: room.code });
 });
@@ -1526,7 +1556,52 @@ app.post('/api/keyflower/rooms', (req, res) => {
       ekRooms.has(code) ||
       splendorRooms.has(code) ||
       citadelsRooms.has(code) ||
-      sheriffRooms.has(code),
+      sheriffRooms.has(code) ||
+      monopolyRooms.has(code),
+  );
+  res.json({ code: room.code });
+});
+
+app.get('/api/monopoly/rooms', (_req, res) => {
+  res.json({ rooms: getPublicMonopolyRooms() });
+});
+
+app.post('/api/monopoly/rooms', (req, res) => {
+  const settings = sanitizeMonopolySettings(req.body?.settings);
+  const room = createMonopolyRoom(
+    settings,
+    (code) =>
+      rooms.has(code) ||
+      catanRooms.has(code) ||
+      ttrRooms.has(code) ||
+      ekRooms.has(code) ||
+      splendorRooms.has(code) ||
+      citadelsRooms.has(code) ||
+      sheriffRooms.has(code) ||
+      keyflowerRooms.has(code) ||
+      pokerRooms.has(code),
+  );
+  res.json({ code: room.state.code });
+});
+
+app.get('/api/poker/rooms', (_req, res) => {
+  res.json({ rooms: getPublicPokerRooms() });
+});
+
+app.post('/api/poker/rooms', (req, res) => {
+  const settings = sanitizePokerSettings(req.body?.settings);
+  const room = createPokerRoom(
+    (code) =>
+      rooms.has(code) ||
+      catanRooms.has(code) ||
+      ttrRooms.has(code) ||
+      ekRooms.has(code) ||
+      splendorRooms.has(code) ||
+      citadelsRooms.has(code) ||
+      sheriffRooms.has(code) ||
+      keyflowerRooms.has(code) ||
+      monopolyRooms.has(code),
+    settings,
   );
   res.json({ code: room.code });
 });
@@ -1547,6 +1622,10 @@ app.get('/api/room-info/:code', (req, res) => {
     res.json({ exists: true, game: 'sheriff', code });
   } else if (keyflowerRooms.has(code)) {
     res.json({ exists: true, game: 'keyflower', code });
+  } else if (monopolyRooms.has(code)) {
+    res.json({ exists: true, game: 'monopoly', code });
+  } else if (pokerRooms.has(code)) {
+    res.json({ exists: true, game: 'poker', code });
   } else if (rooms.has(code)) {
     res.json({ exists: true, game: 'superfarmer', code });
   } else {
@@ -1600,6 +1679,8 @@ async function setupServer() {
           detachCitadelsClient(conn);
           detachSheriffClient(conn);
           detachKeyflowerClient(conn);
+          detachMonopolyClient(conn);
+          detachPokerClient(conn);
         };
         if (catanRooms.has(code)) {
           detachOthers();
@@ -1639,6 +1720,18 @@ async function setupServer() {
         if (keyflowerRooms.has(code)) {
           detachOthers();
           attachKeyflowerClient(conn, code, sid, String(msg.playerName || 'Osadnik'));
+          return;
+        }
+        if (monopolyRooms.has(code)) {
+          detachOthers();
+          attachMonopolyClient(conn);
+          handleMonopolyMessage(conn, msg as unknown as MonopolyClientMessage);
+          return;
+        }
+        if (pokerRooms.has(code)) {
+          detachOthers();
+          attachPokerClient(conn);
+          handlePokerMessage(conn, msg as unknown as PokerClientMessage);
           return;
         }
         const sessionId = sid;
@@ -1687,6 +1780,14 @@ async function setupServer() {
       }
       if (keyflowerRooms.has(conn.roomCode)) {
         handleKeyflowerMessage(conn, msg as unknown as KeyflowerClientMessage);
+        return;
+      }
+      if (monopolyRooms.has(conn.roomCode)) {
+        handleMonopolyMessage(conn, msg as unknown as MonopolyClientMessage);
+        return;
+      }
+      if (pokerRooms.has(conn.roomCode)) {
+        handlePokerMessage(conn, msg as unknown as PokerClientMessage);
         return;
       }
       const room = rooms.get(conn.roomCode);
@@ -1920,6 +2021,8 @@ async function setupServer() {
       detachCitadelsClient(conn);
       detachSheriffClient(conn);
       detachKeyflowerClient(conn);
+      detachMonopolyClient(conn);
+      detachPokerClient(conn);
       if (conn.roomCode && conn.sessionId) {
         const room = rooms.get(conn.roomCode);
         if (room) {
@@ -1999,6 +2102,8 @@ async function setupServer() {
     tickCitadelsRooms(now);
     tickSheriffRooms(now);
     tickKeyflowerRooms(now);
+    tickMonopolyRooms(now);
+    tickPokerRooms(now);
   }, 1000);
 
   if (!IS_PROD && !isRunningFromDist) {

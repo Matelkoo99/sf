@@ -8,6 +8,9 @@ import { SplendorRoomSummary } from '../../shared/splendorTypes';
 import { CitadelsRoomSummary } from '../../shared/citadelsTypes';
 import { SheriffRoomSummary } from '../../shared/sheriffTypes';
 import { KeyflowerRoomSummary } from '../../shared/keyflowerTypes';
+import { MONOPOLY_MAPS, MonopolyRoomSummary } from '../../shared/monopolyTypes';
+import { PokerRoomSummary, formatChipsShort } from '../../shared/pokerTypes';
+import { POKER_ASSETS } from './poker/pokerAssets';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export type HubGameId =
@@ -18,7 +21,9 @@ export type HubGameId =
   | 'splendor'
   | 'citadels'
   | 'sheriff'
-  | 'keyflower';
+  | 'keyflower'
+  | 'monopoly'
+  | 'poker';
 
 interface GameHubViewProps {
   playerName: string;
@@ -31,6 +36,8 @@ interface GameHubViewProps {
   citadelsRooms: CitadelsRoomSummary[];
   sheriffRooms: SheriffRoomSummary[];
   keyflowerRooms: KeyflowerRoomSummary[];
+  monopolyRooms: MonopolyRoomSummary[];
+  pokerRooms: PokerRoomSummary[];
   onRefreshRooms: () => void;
   onSelectGame: (game: HubGameId) => void;
   onOpenRules: (game: HubGameId, mode?: 'simple' | 'full') => void;
@@ -42,6 +49,8 @@ interface GameHubViewProps {
   onQuickCitadels: () => Promise<void>;
   onQuickSheriff: () => Promise<void>;
   onQuickKeyflower: () => Promise<void>;
+  onQuickMonopoly: () => Promise<void>;
+  onQuickPoker: () => Promise<void>;
   onJoinCode: (code: string) => void;
   error: string | null;
   busy: boolean;
@@ -58,6 +67,8 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
   citadelsRooms,
   sheriffRooms,
   keyflowerRooms,
+  monopolyRooms,
+  pokerRooms,
   onRefreshRooms,
   onSelectGame,
   onOpenRules,
@@ -69,6 +80,8 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
   onQuickCitadels,
   onQuickSheriff,
   onQuickKeyflower,
+  onQuickMonopoly,
+  onQuickPoker,
   onJoinCode,
   error,
   busy,
@@ -89,7 +102,9 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
     splendorRooms.length +
     citadelsRooms.length +
     sheriffRooms.length +
-    keyflowerRooms.length;
+    keyflowerRooms.length +
+    monopolyRooms.length +
+    pokerRooms.length;
 
   return (
     <div className="min-h-screen bg-[#112422] text-[#f4efe4]">
@@ -129,6 +144,12 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
           <button type="button" onClick={() => onSelectGame('keyflower')} className="hover:text-white whitespace-nowrap shrink-0">
             Keyflower
           </button>
+          <button type="button" onClick={() => onSelectGame('monopoly')} className="hover:text-emerald-300 whitespace-nowrap shrink-0">
+            Monopoly
+          </button>
+          <button type="button" onClick={() => onSelectGame('poker')} className="hover:text-amber-300 whitespace-nowrap shrink-0">
+            Poker
+          </button>
         </nav>
 
         <div className="flex items-center gap-2.5 shrink-0">
@@ -150,8 +171,8 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
               Wybierz grę i usiądź przy stole
             </h1>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#cfc6b4]">
-              Osiem pełnych gier planszowych i karcianych z autentycznymi zasadami, inteligentnymi botami
-              oraz pokojami na kod zaproszenia.
+              Dziesięć pełnych gier planszowych, karcianych i kasynowych z autentycznymi zasadami,
+              inteligentnymi botami oraz pokojami na kod zaproszenia.
             </p>
           </div>
 
@@ -209,8 +230,8 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
           </div>
         )}
 
-        {/* Five Flagship Game Cards */}
-        <section id="gry" className="mt-9 grid gap-6 md:grid-cols-2">
+        {/* Nine Game Cards (3x3 Grid) */}
+        <section id="gry" className="mt-9 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {/* Card 1: Superfarmer */}
           <article className="group flex flex-col overflow-hidden rounded-2xl border border-[#e3d2b0]/18 bg-[#143025] shadow-2xl transition-transform duration-200 hover:-translate-y-0.5">
             <button
@@ -753,6 +774,148 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
               </div>
             </div>
           </article>
+
+          {/* Card 9: Monopoly */}
+          <article className="group flex flex-col overflow-hidden rounded-2xl border border-[#4ade80]/28 bg-[#12261e] shadow-2xl transition-transform duration-200 hover:-translate-y-0.5">
+            <button
+              type="button"
+              onClick={() => onSelectGame('monopoly')}
+              className="relative aspect-[16/9] w-full overflow-hidden bg-[#193529] text-left"
+            >
+              <img
+                src="/src/assets/images/monopoly_hero_board_1798580405800.jpg"
+                alt="Monopoly — Polska, Europa i Rick and Morty z domkami, hotelami i licytacjami"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#12261e] via-black/25 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-6">
+                <p className="text-xs font-medium tracking-wide text-[#86efac]">
+                  2–6 graczy · Polska · Europa · Rick &amp; Morty
+                </p>
+                <h2 className="mt-1 font-display text-3xl font-bold text-[#f7fcf8]">
+                  Monopoly
+                </h2>
+              </div>
+            </button>
+
+            <div className="flex flex-1 flex-col justify-between p-6 pt-3">
+              <p className="text-sm leading-relaxed text-[#d4e3d8]">
+                Klasyczne zasady 1:1 z licytacjami, równą zabudową domków i hoteli, hipoteką oraz
+                wymianami między graczami. Wybierz mapę Polska, Europa lub szalone multiwersum Rick
+                and Morty!
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onSelectGame('monopoly')}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#22c55e] px-4 py-2.5 text-sm font-semibold text-[#052e16] transition-colors hover:bg-[#4ade80]"
+                >
+                  <span>Otwórz lobby</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onQuickMonopoly()}
+                  className="rounded-lg border border-[#86efac]/30 bg-[#193529] px-4 py-2.5 text-sm font-semibold text-[#eef5ef] transition-colors hover:border-[#4ade80] disabled:opacity-60"
+                >
+                  Szybka gra z botami
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenRules('monopoly', 'full')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#86efac]/25 bg-[#0e1b16] px-3.5 py-2.5 text-sm font-semibold text-[#86efac] transition-colors hover:border-[#4ade80]/75 hover:text-[#bbf7d0]"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  <span>Instrukcja</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenRules('monopoly', 'simple')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#f5c451]/35 bg-[#2a2713] px-3.5 py-2.5 text-sm font-semibold text-[#fde08d] transition-colors hover:border-[#fde08d]/75 hover:bg-[#3a361a]"
+                >
+                  <Lightbulb className="h-4 w-4" />
+                  <span>Dla debili</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          {/* Card 10: Poker VIP Casino */}
+          <article className="group flex flex-col overflow-hidden rounded-2xl border border-[#eab308]/32 bg-[#141f19] shadow-2xl transition-transform duration-200 hover:-translate-y-0.5 md:col-span-2 lg:col-span-3 lg:flex-row">
+            <button
+              type="button"
+              onClick={() => onSelectGame('poker')}
+              className="relative aspect-[16/9] w-full overflow-hidden bg-[#192820] text-left lg:aspect-auto lg:w-[46%]"
+            >
+              <img
+                src={POKER_ASSETS.hero}
+                alt="Poker VIP Casino — Texas Hold'em z krupierem Liamem, kartami 3D i animacjami żetonów"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#141f19] via-black/25 to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-black/20 lg:to-[#141f19]" />
+              <div className="absolute inset-x-0 bottom-0 p-6 lg:hidden">
+                <p className="text-xs font-medium tracking-wide text-amber-300">
+                  2–8 graczy · Krupier VIP · Pule boczne · Karty 3D
+                </p>
+                <h2 className="mt-1 font-display text-3xl font-bold text-[#fcf7ec]">
+                  Poker VIP
+                </h2>
+              </div>
+            </button>
+
+            <div className="flex flex-1 flex-col justify-center p-6 lg:p-8">
+              <p className="hidden text-xs font-medium tracking-wide text-amber-300 lg:block">
+                2–8 graczy · No-Limit Texas Hold&apos;em · Krupier na żywo · Animacje żetonów i kart 3D
+              </p>
+              <h2 className="mt-1 hidden font-display text-4xl font-bold text-[#fcf7ec] lg:block">
+                Poker VIP Casino
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#d4e0d8]">
+                Usiądź przy luksusowym owalnym stole w klimacie kasyna na żywo. Krupier Liam rozdaje
+                karty z animacjami 3D, żetony lecą prosto do puli przy każdym zakładzie, a na
+                showdown karty rywali widowiskowo się odkrywają!
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onSelectGame('poker')}
+                  className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#1a1302] transition-colors hover:bg-amber-300"
+                >
+                  <span>Otwórz lobby</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onQuickPoker()}
+                  className="rounded-lg border border-amber-300/35 bg-[#1b2e24] px-4 py-2.5 text-sm font-semibold text-[#f7f0df] transition-colors hover:border-amber-300 disabled:opacity-60"
+                >
+                  Szybka gra z botami
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenRules('poker', 'full')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/25 bg-[#0e1712] px-3.5 py-2.5 text-sm font-semibold text-amber-200 transition-colors hover:border-amber-300/75"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  <span>Układy i zasady</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenRules('poker', 'simple')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#f5c451]/35 bg-[#2a2410] px-3.5 py-2.5 text-sm font-semibold text-[#fde08d] transition-colors hover:border-[#fde08d]/75 hover:bg-[#3a3215]"
+                >
+                  <Lightbulb className="h-4 w-4" />
+                  <span>Dla debili</span>
+                </button>
+              </div>
+            </div>
+          </article>
         </section>
 
         {/* Combined Open Tables */}
@@ -766,7 +929,7 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
                 Otwarte stoły ({totalOpen})
               </h2>
               <p className="mt-0.5 text-xs text-[#bfb7a4]">
-                Publiczne pokoje dla wszystkich 8 gier: Superfarmera, Catanu, Europy, Kotków, Splendoru, Cytadeli, Szeryfa z Nottingham oraz Keyflower.
+                Publiczne pokoje dla wszystkich 10 gier: Superfarmera, Catanu, Europy, Kotków, Splendoru, Cytadeli, Szeryfa z Nottingham, Keyflower, Monopoly oraz Pokera VIP.
               </p>
             </div>
             <button
@@ -996,6 +1159,64 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
                     type="button"
                     onClick={() => onJoinCode(r.code)}
                     className="rounded-lg bg-[#34d399] px-3 py-1.5 text-xs font-semibold text-[#052e16] hover:bg-[#6ee7b7] whitespace-nowrap shrink-0"
+                  >
+                    {r.status === 'lobby' && r.playerCount < r.maxPlayers ? 'Wejdź' : 'Obserwuj'}
+                  </button>
+                </div>
+              ))}
+              {monopolyRooms.map((r) => {
+                const rm = MONOPOLY_MAPS[r.mapId];
+                return (
+                  <div
+                    key={r.code}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[#4ade80]/28 bg-[#12261e]/90 px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-[#f7fcf8]">
+                        <span className="font-mono text-[#86efac]">{r.code}</span>
+                        <span className="text-[#698c76]">·</span>
+                        <span className="truncate">Monopoly ({rm.badge} {rm.name}) · {r.hostName}</span>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-2 text-xs text-[#bdd1c2] tabular-nums">
+                        <Users className="h-3 w-3" />
+                        <span>
+                          {r.playerCount}/{r.maxPlayers} graczy
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onJoinCode(r.code)}
+                      className="rounded-lg bg-[#22c55e] px-3 py-1.5 text-xs font-semibold text-[#052e16] hover:bg-[#4ade80] whitespace-nowrap shrink-0"
+                    >
+                      {r.status === 'lobby' && r.playerCount < r.maxPlayers ? 'Wejdź' : 'Obserwuj'}
+                    </button>
+                  </div>
+                );
+              })}
+              {pokerRooms.map((r) => (
+                <div
+                  key={r.code}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/28 bg-[#141f19]/90 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#f7fcf8]">
+                      <span className="font-mono text-amber-300">{r.code}</span>
+                      <span className="text-[#698c76]">·</span>
+                      <span className="truncate">Poker VIP · {r.hostName}</span>
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-2 text-xs text-[#c7d4cd] tabular-nums">
+                      <Users className="h-3 w-3" />
+                      <span>
+                        {r.playerCount}/{r.maxPlayers} · {r.smallBlind}/{r.smallBlind * 2} ·{' '}
+                        {formatChipsShort(r.startingStack)}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onJoinCode(r.code)}
+                    className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#1a1302] hover:bg-amber-300 whitespace-nowrap shrink-0"
                   >
                     {r.status === 'lobby' && r.playerCount < r.maxPlayers ? 'Wejdź' : 'Obserwuj'}
                   </button>
